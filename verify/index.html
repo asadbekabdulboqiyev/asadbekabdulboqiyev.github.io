@@ -761,7 +761,7 @@ body {
       </div>
     </div>
     <div class="colophon-hashes">
-      <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>a3c30f7e42622f990e6efc8ae25ad81c7e6d66260f96f1ec742a92c40a0a975d</code></span>
+      <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
       <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>2fb57653ed75c8e8d26d8add407de8327d60e01d477512827f05cef982693323</code></span>
     </div>
   </footer>
@@ -11344,9 +11344,12 @@ function nodeHash(l, r) {
   return sha256(concat(new Uint8Array([0x01]), l, r));
 }
 
-function levelHashes(leaves) {
-  if (leaves.length === 0) return sha256(new Uint8Array(0));
+// merkleLevels builds every tree level once. Proof generation and the full
+// sweep both read from it, so a set of k proofs costs O(n + k log n) hashes
+// instead of O(k n): the levels are the expensive part, and they are shared.
+function merkleLevels(leaves) {
   let cur = leaves.map((leaf, i) => leafHash(i, leaf));
+  const levels = [cur];
   while (cur.length > 1) {
     const next = [];
     for (let j = 0; j * 2 < cur.length; j++) {
@@ -11355,8 +11358,15 @@ function levelHashes(leaves) {
       next.push(nodeHash(left, right));
     }
     cur = next;
+    levels.push(cur);
   }
-  return cur[0];
+  return levels;
+}
+
+function levelHashes(leaves) {
+  if (leaves.length === 0) return sha256(new Uint8Array(0));
+  const levels = merkleLevels(leaves);
+  return levels[levels.length - 1][0];
 }
 
 /** merkleRootHex recomputes the committed Merkle root from ordered leaves. */
@@ -11364,26 +11374,27 @@ export function merkleRootHex(leaves) {
   return bytesToHex(levelHashes(leaves));
 }
 
-function merkleProof(leaves, index) {
-  const n = leaves.length;
-  if (index < 0 || index >= n) throw new Error('merkle: leaf index out of range');
-  let cur = leaves.map((leaf, i) => leafHash(i, leaf));
+// merkleProofFromLevels is the O(log n) half of a proof: the levels are
+// already built, so every step is one sibling lookup.
+function merkleProofFromLevels(levels, index) {
   const proof = [];
   let pos = index;
-  while (cur.length > 1) {
+  for (let l = 0; l < levels.length - 1; l++) {
+    const level = levels[l];
     let sibling = pos ^ 1;
-    if (sibling >= cur.length) sibling = cur.length - 1;
-    proof.push(cur[sibling]);
-    const next = [];
-    for (let j = 0; j * 2 < cur.length; j++) {
-      const left = cur[2 * j];
-      const right = 2 * j + 1 < cur.length ? cur[2 * j + 1] : left;
-      next.push(nodeHash(left, right));
-    }
-    cur = next;
+    if (sibling >= level.length) sibling = level.length - 1;
+    proof.push(level[sibling]);
     pos >>= 1;
   }
   return proof;
+}
+
+// merkleProof generates one audit path in O(n) hashes (the levels must be
+// built), matching the Go MerkleProof: the intended use is a third party
+// proving one recorded request is in a signed root.
+function merkleProof(leaves, index) {
+  if (index < 0 || index >= leaves.length) throw new Error('merkle: leaf index out of range');
+  return merkleProofFromLevels(merkleLevels(leaves), index);
 }
 
 function verifyProof(root, leaf, index, proof) {
@@ -11963,12 +11974,13 @@ export async function verifyBundle(bundleText, samplesText, opts = {}) {
     }
 
     // commit root
-    const recomputed = merkleRootHex(leaves);
+    const levels = leaves.length ? merkleLevels(leaves) : null;
+    const recomputed = levels ? bytesToHex(levels[levels.length - 1][0]) : merkleRootHex(leaves);
     if (recomputed === w.commit.merkle_root) {
       wp('commit-root', `${leaves.length} leaves reproduce the committed Merkle root ${shortHex(recomputed)}`);
-      report.proofs_verified += verifySpreadProofs(w, leaves, w.commit.merkle_root);
+      report.proofs_verified += verifySpreadProofs(w, leaves, levels, w.commit.merkle_root);
     } else {
-      const found = findFirstFailingLeaf(w.commit.merkle_root, leaves);
+      const found = findFirstFailingLeaf(w.commit.merkle_root, leaves, levels);
       let detail = `recomputed Merkle root ${shortHex(recomputed)} does not match the committed root ${shortHex(w.commit.merkle_root)}`;
       if (found.index !== null) {
         detail += `; ${found.fails} of ${leaves.length} inclusion proofs fail against the signed root, first at leaf ${found.index}`;
@@ -11987,14 +11999,17 @@ export async function verifyBundle(bundleText, samplesText, opts = {}) {
     return recs.length;
   }
 
-  function verifySpreadProofs(w, leaves, rootHex) {
+  function verifySpreadProofs(w, leaves, levels, rootHex) {
     const root = hexToBytes(rootHex);
     const n = leaves.length;
-    if (n === 0 || root.length !== 32) return 0;
-    let width = Math.min(PROOF_SAMPLE_WIDTH, Math.max(1, Math.floor(25_000_000 / Math.max(1, n))));
+    if (n === 0 || root.length !== 32 || !levels) return 0;
+    // The levels are shared, so a proof is O(log n) now: the old
+    // 25M/n budget assumed O(n) per proof and shrank the sample for no
+    // remaining reason.
+    const width = Math.min(PROOF_SAMPLE_WIDTH, n);
     let checked = 0;
-    for (const i of spreadIndices(n, Math.min(width, n))) {
-      const proof = merkleProof(leaves, i);
+    for (const i of spreadIndices(n, width)) {
+      const proof = merkleProofFromLevels(levels, i);
       if (!verifyProof(root, leaves[i], i, proof)) {
         fail('proofs', 'inclusion proof does not verify against the committed root', w.id, i);
         return checked;
@@ -12005,7 +12020,7 @@ export async function verifyBundle(bundleText, samplesText, opts = {}) {
     return checked;
   }
 
-  function findFirstFailingLeaf(rootHex, leaves) {
+  function findFirstFailingLeaf(rootHex, leaves, levels) {
     let root;
     try {
       root = hexToBytes(rootHex);
@@ -12019,7 +12034,7 @@ export async function verifyBundle(bundleText, samplesText, opts = {}) {
     let fails = 0;
     let first = -1;
     for (let i = 0; i < n; i++) {
-      if (!verifyProof(root, leaves[i], i, merkleProof(leaves, i))) {
+      if (!verifyProof(root, leaves[i], i, merkleProofFromLevels(levels, i))) {
         fails++;
         if (first < 0) first = i;
       }
