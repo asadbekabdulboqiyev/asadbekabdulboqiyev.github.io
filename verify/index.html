@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
@@ -588,6 +588,34 @@ body {
 .qr-parts > .copy-btn { align-self: flex-start; }
 
 .registry-note { display: block; font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+
+/* Smooth motion for buttons, chips and state changes */
+button, .btn, .copy-btn, .chip, .status-chip, .icon-btn {
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+}
+button:hover, .btn:hover, .copy-btn:hover, .chip:hover, .status-chip:hover, .icon-btn:hover {
+  transform: translateY(-1px);
+}
+button:active, .btn:active, .copy-btn:active, .chip:active, .status-chip:active, .icon-btn:active {
+  transform: translateY(0);
+}
+button:focus-visible, .btn:focus-visible, .copy-btn:focus-visible, .chip:focus-visible, .status-chip:focus-visible, .icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.verdictBadge, .verdictSeal {
+  transition: background-color 200ms ease, color 200ms ease, transform 200ms ease, border-color 200ms ease;
+}
+.verdictBadge {
+  will-change: background-color, color;
+}
+input, select, textarea {
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 </style>
 </head>
 <body>
@@ -602,9 +630,8 @@ body {
     </div>
     <div class="controls">
       <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle theme" title="Toggle theme">◐</button>
-      <div class="lang" role="group" aria-label="Language">
+      <div class="lang" role="group" aria-label="Language" hidden>
         <button type="button" data-lang="en" aria-pressed="true">EN</button>
-        <button type="button" data-lang="uz" aria-pressed="false">UZ</button>
       </div>
     </div>
   </header>
@@ -796,7 +823,7 @@ body {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>a20043501ccfc84a7496976f1945845898d5c127fd8d100c7c4b1edbd2533452</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>fd775f0419bf7264e689c162488ed07d9e0e53daade44e5e9a7a5674f51384ca</code></span>
     </div>
   </footer>
 
@@ -15875,11 +15902,16 @@ export async function verifyIssuerProof(proof, { logKey = null, witnessKey = nul
   return out;
 }
 
-// i18n.mjs — every user-visible string in the portal, in English and Uzbek.
+// i18n.mjs — every user-visible string in the portal, in English only.
 //
 // Technical identifiers (vpmp/v1, Ed25519, SHA-256, RFC 6962) stay untranslated
 // on purpose: they are protocol names, not prose, and translating them would
 // make a certificate harder to discuss with an auditor.
+
+export function t(lang, key) {
+  const strings = STRINGS[lang] || STRINGS.en;
+  return strings[key] ?? key;
+}
 
 export const STRINGS = {
   en: {
@@ -15891,7 +15923,6 @@ export const STRINGS = {
     'app.standards': 'RFC 6962 · RFC 8032 · canonical JSON',
     'app.theme': 'Toggle theme',
     'a11y.skip': 'Skip to content',
-    'app.lang': 'Language',
 
     'verdict.awaiting': 'AWAITING EVIDENCE',
     'verdict.awaitingTitle': 'No certificate loaded',
@@ -16207,338 +16238,7 @@ export const STRINGS = {
     'translog.keyMismatch': 'a different key is pinned: this proof must fail',
     'translog.clearPins': 'Forget pinned keys',
   },
-
-  uz: {
-    'app.tagline': 'Sift · Trust Portal',
-    'app.kicker': 'vpmp/v1 · web crypto · server yo\'q',
-    'app.title': 'Ishonch, qayta hisoblangan.',
-    'app.lead': 'Sift sertifikatini to\'liq oflayn tekshiring. Har bir tekshiruv shu sahifada Web Crypto API bilan bajariladi: imzo, kanonik digest va Merkle majburiyatlari faylning o\'zidan qayta hisoblanadi. Hech narsa serverga yuborilmaydi.',
-    'app.offline': 'oflayn ishlaydi',
-    'app.standards': 'RFC 6962 · RFC 8032 · kanonik JSON',
-    'app.theme': 'Mavzuni almashtirish',
-    'a11y.skip': 'Mazmunga o\'tish',
-    'app.lang': 'Til',
-
-    'verdict.awaiting': 'DALIL KUTILMOQDA',
-    'verdict.awaitingTitle': 'Sertifikat yuklanmagan',
-    'verdict.awaitingSub': 'QR kodni skanerlang, sertifikat faylini tashlang yoki namunani yuklab, isbot oqimini ko\'ring.',
-
-    'verdict.verified': 'TASDIQLANDI',
-    'verdict.verifiedTitle': 'MUSTAHKAM ISHONCH',
-    'verdict.verifiedSub': 'Ed25519 imzosi haqiqiy va issuer mahalliy ishonch reyestrida mavjud.',
-    'verdict.unpinned': 'HAQIQIY',
-    'verdict.unpinnedTitle': 'ISSUER MAHALLANMAGAN',
-    'verdict.unpinnedSub': 'Imzo matematik jihatdan haqiqiy, lekin bu issuer kaliti ishonch reyestrida yo\'q. Ichki izchillik — bu shaxs isboti emas.',
-    'verdict.invalid': 'HAQIQIY EMAS',
-    'verdict.invalidTitle': 'O\'ZGARTIRILGAN YOKI ISHONCHSIZ',
-    'verdict.invalidSub': 'Tizim yopiq tarzda rad etadi: kamida bitta kriptografik tekshiruv o\'tmadi. Aniq sabab quyida.',
-    'verdict.detached-valid': 'IMZO HAQIQIY',
-    'verdict.detached-validTitle': 'AJRATILGAN IMZO',
-    'verdict.detached-validSub': 'Issuer berilgan digestni imzolagan. Bundle berilmagan, shuning uchun digest hech qanday sertifikat mazmuniga bog\'lanmagan.',
-    'verdict.detached-invalid': 'IMZO HAQIQIY EMAS',
-    'verdict.detached-invalidTitle': 'AJRATILGAN IMZO',
-    'verdict.detached-invalidSub': 'Ed25519 imzosi berilgan issuer kaliti bilan berilgan digest ustida tasdiqlanmadi.',
-    'verdict.error': 'XATO',
-    'verdict.errorTitle': 'TEKSHIRIB BO\'LMADI',
-    'verdict.errorSub': 'Kiritilgan ma\'lumotdan tekshiriladigan sertifikat yasab bo\'lmadi.',
-
-    'meta.issuer': 'Issuer',
-    'meta.timestamp': 'Imzolangan vaqt',
-    'meta.target': 'Nishon',
-    'meta.p99': 'p99 kechikish',
-    'meta.rps': 'Erishilgan RPS',
-    'meta.samples': 'Namunalar',
-    'meta.workers': 'Ishchilar',
-    'meta.verifyTime': 'Tekshiruv vaqti',
-    'meta.proofs': 'Qo\'shilish isbotlari',
-    'meta.digest': 'Bundle digest',
-    'meta.fingerprint': 'Kalit barmoq izi',
-    'meta.unpinned': 'Ishonch reyestrida yo\'q',
-
-    'section.intake': 'Dalillarni qabul qilish',
-    'section.pipeline': 'Isbot quvuri',
-    'section.ledger': 'Tekshiruvlar daftari',
-    'section.registry': 'Ishonch reyestri',
-    'tabs.scan': 'Skan / havola',
-    'tabs.file': 'Sertifikat fayli',
-    'tabs.demo': 'Demo',
-
-    'qr.title': 'QR / havola payload',
-    'qr.hint': 'Tekshirish havolasini yoki chop etilgan sertifikatdagi payloadni joylang, yoki kamera bilan skanerlang.',
-    'qr.placeholder': 'https://…/verify/#vpmp=…  yoki  #vpmp=…',
-    'qr.verify': 'Payloadni tekshirish',
-    'qr.scan': 'Sertifikat QR kodini skanerlash',
-    'qr.stop': 'Kamerani to\'xtatish',
-    'qr.scanning': 'Kamerani QR kodga qarating…',
-    'qr.cameraError': 'Kamera mavjud emas',
-    'qr.noDecoder': 'Bu brauzerda na BarcodeDetector, na ichki jsQR dekoderi bor.',
-    'qr.decoded': 'QR o\'qildi',
-    'qr.noCodeInImage': 'Rasmda QR kod topilmadi',
-    'qr.parts': 'Yig\'ilgan QR qismlari:',
-    'qr.partsMismatch': 'Bu QR qismlari boshqa payload\'ga tegishli.',
-    'qr.reset': 'Tozalash',
-    'qr.resetAll': 'Hammasini tozalash',
-
-    'drop.title': 'Sertifikatni tashlang',
-    'drop.hint': 'VPMP bundle (.json), sertifikat (.html) yoki imzolangan PDF. Ichki attestatsiya mahalliy ajratib olinadi.',
-    'drop.choose': 'Fayl tanlash',
-    'drop.samples': 'Xom so\'rovlar jurnali (.jsonl, ixtiyoriy)',
-    'drop.pasteHint': 'Fayllarni sahifaning istalgan joyiga tashlang yoki sertifikat/URL ni Ctrl/Cmd+V bilan joylang.',
-    'drop.tooBig': 'Fayl 64 MiB limitidan katta',
-    'drop.reading': 'O\'qilmoqda…',
-    'drop.badFile': 'Faylni o\'qib bo\'lmadi',
-
-    'demo.title': 'Bir bosishli demo',
-    'demo.hint': 'Demo issuer tomonidan imzolangan haqiqiy bundle va uning xom so\'rovlar jurnali. So\'ng imzolangan mazmunning bitta baytini o\'zgartiring.',
-    'demo.load': 'Namuna sertifikatni yuklash',
-    'demo.loadCert': 'Namuna audit sertifikatini yuklash',
-    'demo.tamper': 'Buzg\'unchilikni imitatsiya qilish (1 baytni o\'zgartirish)',
-    'demo.restore': 'Asl holatni tiklash',
-    'demo.tamperedNote': 'O\'zgartirilgan bayt:',
-
-    'batch.title': 'Batch natijalar',
-    'batch.diff': 'Ikki bundle o\'rtasidagi farqlar',
-    'batch.file': 'Fayl',
-    'batch.verdict': 'Verdikt',
-    'batch.issuer': 'Issuer',
-    'batch.digest': 'Digest',
-    'batch.checks': 'Tekshiruvlar / xatolar',
-    'batch.path': 'Yo\'l',
-    'batch.before': 'Etalon',
-    'batch.after': 'Nomzod',
-    'batch.noDiff': 'Ikki bundle bir xil.',
-    'batch.truncated': 'farqlar ro\'yxati qisqartirilgan',
-    'share.noBundle': 'Hozircha ulashadigan narsa yo\'q: avval sertifikat yuklang yoki tekshiring.',
-    'share.tooLong': 'Payload havola uchun juda katta',
-    'share.copied': 'Proof-havola nusxalandi',
-    'share.chars': 'belgi',
-
-    'facts.empty': 'Hali tasdiqlangan sertifikat yo\'q.',
-    'facts.latency': 'Majburiyatlangan kechikish taqsimoti',
-    'facts.histogramHint': 'Ishchilarning imzolangan gistogrammalaridan birlashtirilgan; belgilar e\'lon qilingan p50/p95/p99.',
-    'facts.download': 'Verdikt JSON yuklab olish',
-    'facts.share': 'Proof-havolani nusxalash',
-    'facts.key': 'Ochiq kalit',
-    'facts.profile': 'Yuk profili',
-    'facts.duration': 'Yugurish davomiyligi',
-    'facts.tool': 'Vosita',
-    'facts.samples': 'Agregat namunalar',
-    'facts.p50': 'p50 kechikish',
-    'facts.p95': 'p95 kechikish',
-    'facts.p99': 'p99 kechikish',
-    'facts.co': 'Koordinated omission tuzatishi',
-    'facts.coYes': 'qo\'llangan',
-    'facts.coNo': 'qo\'llanmagan',
-    'facts.schedule': 'Jadval aniqligi',
-    'facts.dropped': 'Tashlab ketilgan namunalar',
-    'facts.digestShift': 'Kanonik digest o\'zgardi',
-
-    'cert.verified': 'TASDIQLANDI',
-    'cert.verifiedTitle': 'MUSTAHKAM ISHONCH',
-    'cert.verifiedSub': 'Sertifikat muhri haqiqiy va issuer kaliti mahalliy ishonch reyestrida.',
-    'cert.unpinned': 'HAQIQIY',
-    'cert.unpinnedTitle': 'ISSUER MAHALLANMAGAN',
-    'cert.unpinnedSub': 'Imzo matematik jihatdan haqiqiy, lekin bu issuer kaliti ishonch reyestrida yo\'q. Ichki izchillik — bu shaxs isboti emas.',
-    'cert.invalid': 'HAQIQIY EMAS',
-    'cert.invalidTitle': 'SERTIFIKAT RAD ETILDI',
-    'cert.invalidSub': 'Kamida bitta kriptografik tekshiruv o\'tmadi. Aniq sabab quyida.',
-    'cert.revoked': 'BEKOR QILINGAN',
-    'cert.revokedTitle': 'SERTIFIKAT BEKOR QILINGAN',
-    'cert.revokedSub': 'Issuer bu sertifikat uchun bekor qilish bayonotini imzolagan. Muhri nima deyishidan qat\'i nazar, unga endi ishonch qilinmaydi.',
-    'cert.revokedAt': 'bekor qilingan vaqt',
-    'cert.risk': 'Xavf bahosi',
-    'cert.grade': 'Baho / hukm',
-    'cert.counts': 'Topilmalar',
-    'cert.id': 'Sertifikat ID',
-    'cert.version': 'Format',
-    'cert.validity': 'Amal muddati',
-    'cert.trust': 'Ishonch',
-    'cert.payloadBytes': 'Imzolangan payload',
-    'cert.step.payload': 'Kanonik imzolangan payload',
-    'cert.step.payloadHint': 'Imzo qoplaydigan aynan shu baytlar: Go struct tartibi, omitempty qoidalari va HTML escaping mustaqil takrorlangan.',
-    'cert.step.document': 'Hujjat bog\'lanishi',
-    'cert.step.documentHint': 'Render qilingan sahifa tanasining SHA-256\'si, imzo muhri hisobga olinmagan holda (muhur imzoni ko\'rsatadi, shuning uchun uning ichida bo\'la olmaydi).',
-    'cert.step.semantics': 'Semantika va muhr',
-    'cert.check.version': 'Qo\'llab-quvvatlanadigan versiya',
-    'cert.check.public-key': 'Ochiq kalit to\'g\'ri shaklda',
-    'cert.check.signature': 'Ed25519 imzo',
-    'cert.check.document': 'Hujjat hashi mos',
-    'cert.check.assessment': 'Baholash ichki izchil',
-    'cert.check.envelope': 'Envelope identifikatori mos',
-    'cert.check.seal': 'Muhr imzolangan qiymatlarni ko\'rsatadi',
-    'cert.check.certificate': 'Sertifikat yuklanadi',
-    'cert.check.revocation-version': 'Bekor qilish formati',
-    'cert.check.revocation-signature': 'Bekor qilish imzosi',
-    'cert.check.revocation-binding': 'Bekor qilish shu sertifikatga bog\'langan',
-    'cert.check.revocation-issuer': 'Bekor qilish sertifikat issuer\'idan',
-    'cert.check.revocation-logged': 'Bekor qilish transparency log\'da',
-    'cert.check.revoked': 'Sertifikat bekor qilinmagan',
-
-    'inspector.title': 'Kriptografik isbot inspektori',
-    'inspector.pipeline': 'Tekshiruv quvuri',
-    'inspector.checks': 'Tekshiruvlar',
-    'inspector.errors': 'Muvaffaqiyatsizliklar',
-    'inspector.warnings': 'Ogohlantirishlar',
-    'inspector.noSidecar': 'Xom so\'rovlar jurnali yo\'q: imzolangan Merkle ildizlari ko\'rsatilgan, lekin har bir namuna uchun qo\'shilish isboti tekshirilmadi.',
-    'inspector.proofsOk': 'qo\'shilish isboti majburiyatlangan ildizlarga nisbatan tasdiqlandi',
-    'inspector.treeSize': 'daraxt hajmi',
-    'inspector.leaf': 'barg indeksi',
-    'inspector.window': 'oyna',
-    'inspector.status': 'holat',
-    'inspector.pass': 'O\'TDI',
-    'inspector.fail': 'O\'TMADI',
-    'inspector.na': 'M/N',
-
-    'step.digest': 'Kanonik SHA-256 digest',
-    'step.digestHint': 'Imzo aynan shu baytlarni qoplaydi: bundle\'ning imzosiz kanonik JSON kodlashi.',
-    'step.signature': 'Ed25519 issuer imzosi',
-    'step.merkle': 'RFC 6962 Merkle majburiyati',
-    'step.merkleHint': 'Har bir ishchi o\'zining xom so\'rovlari ustidan Merkle daraxtini majburiyatlaydi. Sidecar shu sahifaga har bir bargni qayta hisoblash va uning qo\'shilish isbotini imzolangan ildizga nisbatan tekshirish imkonini beradi.',
-    'step.witness': 'Guvoh kosignaturasi',
-    'step.witnessNA': 'vpmp/v1 tarkibida yo\'q: formatda guvoh kosignaturasi maydoni mavjud emas, shuning uchun guvoh holati da\'vo qilinmaydi. Faqat kelajakdagi bundle uni olib kelsa ko\'rsatiladi.',
-    'step.copy': 'Nusxalash',
-    'step.copied': 'Nusxalandi',
-    'step.key': 'Ochiq kalit',
-    'step.sig': 'Imzo',
-    'step.root': 'Ildiz',
-    'step.worker': 'Ishchi',
-
-    'trust.pin': 'Bu issuer\'ni shu sessiya uchun mahkamlash',
-    'trust.pinned': 'Mahkamlangan',
-    'trust.remember': 'Shu qurilmada eslab qolish',
-    'trust.sessionNote': 'Faqat sessiya uchun: sahifa yangilanganda yo\'qoladi va diskka yozilmaydi.',
-    'registry.hint': 'Imzo ichki izchillikni isbotlaydi, shaxsni emas. Issuer faqat kaliti shu reyestrda bo\'lganda ishonchli hisoblanadi: yuklangan ro\'yxat, shu sessiya uchun mahkamlanganlar va shu qurilmada eslab qolinganlar.',
-    'registry.empty': 'Reyestr bo\'sh: har qanday haqiqiy imzo MAHALLANMAGAN deb ko\'rsatiladi.',
-    'registry.unlabelled': 'Nomsiz kalit',
-    'registry.remove': 'Olib tashlash',
-    'registry.source.shipped': 'Yuklangan',
-    'registry.source.remembered': 'Eslab qolingan',
-    'registry.source.session': 'Sessiya',
-    'registry.badFormat': 'sift-trust/v1 hujjati emas',
-    'registry.imported': 'Import qilindi',
-    'registry.exported': 'Ishonch reyestri eksport qilindi.',
-    'registry.import': 'Ishonch reyestrini import qilish',
-    'registry.export': 'Ishonch reyestrini eksport qilish',
-    'trust.registry': 'Ishonch reyestri',
-
-    'checks.bundle-json': 'Bundle haqiqiy JSON',
-    'checks.format': 'Format identifikatori',
-    'checks.bundle-schema': 'Bundle tuzilishi va o\'zaro yig\'indilar',
-    'checks.bundle-signature': 'Koordinator Ed25519 imzosi',
-    'checks.worker-id': 'Ishchi idlari takrorlanmagan',
-    'checks.samples-load': 'Xom so\'rovlar jurnali yuklanadi',
-    'checks.worker-schema': 'Ishchi tuzilishi',
-    'checks.commit-signature': 'Ishchi commit imzosi',
-    'checks.proofs': 'Merkle qo\'shilish isbotlari',
-    'checks.worker-aggregate': 'Ishchi agregatlari qayta hisoblanadi',
-    'checks.aggregate-percentiles': 'Umumiy foizillar qayta hisoblanadi',
-    'checks.aggregate-ci': 'Koordinated omission CI qayta hisoblanadi',
-    'checks.aggregate-count': 'Agregat namunalar soni',
-    'checks.aggregate-rate': 'Agregat tezlik',
-    'checks.aggregate-sum': 'Agregat kechikish yig\'indisi',
-    'checks.rate-identity': 'Tezlik ayniyati saqlanadi',
-    'checks.integrity': 'Pacing hisobi saqlanadi',
-    'checks.samples-limit': 'Namunalar soni limit ichida',
-
-    'hint.bundleJson': 'Bu fayl haqiqiy JSON emas. Agar sertifikatdan olingan bo\'lsa, attestatsiya kesilgan yoki qayta kodlangan bo\'lishi mumkin.',
-    'hint.format': 'Hujjat vpmp/v1 ekanini e\'lon qilmaydi, demak bu Sift dalil bundle\'i emas.',
-    'hint.schema': 'Bundle buzuq yoki ichki yig\'indilari mos emas. Qo\'lda tahrirlangan bo\'lishi mumkin.',
-    'hint.signature': 'Ed25519 imzo tasdiqlanmadi: issuer imzolagandan keyin imzolangan mazmunning kamida bitta bayti o\'zgargan yoki kalit imzolagan kalit emas.',
-    'hint.workerId': 'Ikki ishchi bir xil id bilan, bundle noaniq.',
-    'hint.samplesLoad': 'Xom so\'rovlar jurnali buzuq (yaroqsiz yozuv, takroriy seq yoki limitdan katta qator).',
-    'hint.workerSchema': 'Ishchi yozuvida verifier uchun kerakli maydonlar yetishmaydi.',
-    'hint.commitSignature': 'Ishchining Merkle majburiyati o\'sha ishchining kaliti bilan imzolanmagan.',
-    'hint.proofs': 'So\'rov yozuvi ishchi imzolagan Merkle daraxtiga kirmagan: jurnal majburiyatga mos emas.',
-    'hint.workerAggregate': 'Ishchining e\'lon qilingan statistikasi xom yozuvlarga mos emas.',
-    'hint.percentiles': 'Umumiy xulosa yozuvlardan qayta hisoblangan foizillarga mos emas.',
-    'hint.rate': 'Da\'vo qilingan so\'rov tezligi namunalar soni va davomiylikka zid.',
-    'hint.integrity': 'Pacing hisobi o\'lchangan yugurishga mos emas.',
-    'hint.samplesLimit': 'Jurnal verifier\'ning yozuv limitidan katta.',
-
-    'footer.offline': 'Bu sahifa hech qanday tarmoq so\'rovi yubormaydi. Tekshiruv brauzerning o\'z SHA-256 va Ed25519 (Web Crypto) imkoniyatlari bilan bajariladi.',
-    'footer.honesty': 'Halollik chegaralari:',
-    'footer.honestyBody': 'Haqiqiy bundle raqamlar o\'lchanganligini va imzolangandan keyin hech narsa o\'zgarmaganini isbotlaydi. U tekshirilgan tizim tez ekanini, yuk profili prodakshenga mos kelishini yoki issuer o\'zi da\'vo qilgan shaxs ekanini isbotlamaydi — buning uchun uning kaliti ishonch reyestringizda mahkamlangan bo\'lishi kerak.',
-    'footer.about': 'Bu sahifa haqida',
-    'footer.module': 'Tekshiruv moduli SHA-256',
-    'footer.page': 'Sahifa interfeysi SHA-256',
-    'footer.standards': 'Standartlar',
-
-    'issuer.verified': 'ISBOTLANGAN ZANJIR',
-    'issuer.verifiedTitle': 'MAHKAMLANGAN ISSUER ZANJIRI',
-    'issuer.verifiedSub': 'Zanjir faqat qo\'shiladigan (append-only) va 0-statement siz mahkamlagan shaxsdir.',
-    'issuer.unpinned': 'HAQIQIY ZANJIR',
-    'issuer.unpinnedTitle': 'MAHKAMLANMAGAN ISSUER ZANJIRI',
-    'issuer.unpinnedSub': 'Zanjir ichki izchil, lekin uning birinchi statement\'ini siz tanlagan shaxsga bog\'laydigan pin yo\'q. O\'z-o\'ziga moslik — shaxs emas.',
-    'issuer.incomplete': 'TO\'LIQ EMAS ZANJIR',
-    'issuer.incompleteTitle': 'TARIX TEKSHIRILMADI',
-    'issuer.incompleteSub': 'Statement haqiqiy, lekin birinchi emas: oldingi statement\'larsiz zanjirni tekshirib bo\'lmaydi. Undan hech narsa mahkamlab bo\'lmaydi.',
-    'issuer.incompletePin': 'Mahkamlash uchun 0-statement\'dan boshlangan to\'liq zanjir kerak.',
-    'issuer.invalid': 'HAQIQIY EMAS',
-    'issuer.invalidTitle': 'ZANJIR RAD ETILDI',
-    'issuer.invalidSub': 'Zanjir append-only qoidasini buzdi yoki imzo tekshirilmadi.',
-    'issuer.headSequence': 'Oxirgi statement raqami',
-    'issuer.headDigest': 'Oxirgi statement digest\'i',
-    'issuer.lineage': 'Lineage (0-statement digest\'i)',
-    'issuer.statementCount': 'Statement\'lar',
-    'issuer.matchedBy': 'Qanday moslandi',
-    'issuer.pinReason': 'Pin izohi',
-    'issuer.inspectorTitle': 'Issuer va kalit inspektori',
-    'issuer.algorithm': 'Algoritm',
-    'issuer.trustSource': 'Ishonch manbasi',
-    'issuer.notPinned': 'Mahkamlanmagan',
-    'issuer.noStatement': 'Bu kalit uchun issuer statement\'i mahkamlanmagan.',
-    'issuer.pinnedStatement': 'Mahkamlangan statement',
-    'issuer.usableAtSigning': 'Imzolashda kalit ishlatila oladimi',
-    'issuer.atLabel': 'Kalit ishlatilishini baholash vaqti (RFC 3339)',
-    'issuer.na': 'Mavjud emas',
-    'issuer.yes': 'ha',
-    'issuer.no': 'yo\'q',
-    'issuer.pinSession': 'Bu issuer zanjirini shu sessiya uchun mahkamla',
-    'issuer.pinDevice': 'Bu zanjirni qurilmada eslab qol',
-    'issuer.pinNote': 'Zanjir pin\'i har bir head kalitni statusi va oynasi bilan yozadi, rollback yoki forkni rad etadi.',
-    'issuer.pinnedNote': 'Issuer zanjiri mahkamlandi.',
-    'issuer.step.chain': 'Faqat qo\'shiladigan statement zanjiri',
-    'issuer.step.chainHint': 'Har bir statement oldingisining digest\'ini olib yuradi, shuning uchun tarixni tahrirlab, tartibini o\'zgartirib yoki olib tashlab bo\'lmaydi.',
-    'issuer.step.signatures': 'Ed25519 imzolari',
-    'issuer.step.keys': 'Kalitlar tarixi',
-    'issuer.step.keysHint': 'Status faqat oldinga harakatlanadi. Kalit o\'sha vaqtda ishlatilganini bilish uchun vaqt tanlang.',
-    'issuer.step.pin': 'Shaxs pin\'i',
-    'issuer.step.pinHint': 'Zanjir haqiqiyligi va issuer shaxsi alohida: 0-statement tashqaridan mahkamlanmaguncha zanjir ishonchli emas.',
-    'issuer.check.pin': 'Mahkamlangan shaxs',
-    'issuer.check.statement-0': '0-statement',
-    'issuer.check.statement-1': '1-statement',
-    'issuer.check.statement-2': '2-statement',
-    'issuer.check.chain-history': 'Zanjir tarixi to\'liq',
-    'issuer.check.issuer-logged': 'Issuer statement\'i translog\'da nashr qilingan',
-    'translog.title': 'Shaffoflik jurnali',
-    'translog.anchor': 'Anchor',
-    'translog.leaf': 'Leaf indeksi / daraxt o\'lchami',
-    'translog.root': 'Imzolangan ildiz',
-    'translog.inclusion': 'Inclusion isboti',
-    'translog.head': 'Tree head imzosi',
-    'translog.witness': 'Witness kosignaturasi',
-    'translog.witnessAbsent': 'Biriktirilmagan',
-    'translog.witnessVerified': 'Tekshirildi',
-    'translog.witnessInvalid': 'Noto\'g\'ri',
-    'translog.verified': 'jurnalda va daraxtda',
-    'translog.unverified': 'TEKSHIRILMADI',
-    'translog.step': 'Merkle yo\'li, leaf\'dan ildizga',
-    'translog.stepHint': 'Har bir qator bitta sibling hash\'ni joriy ildizga qo\'shadi; oxirgi qiymat imzolangan ildizga teng bo\'lishi shart.',
-    'translog.computedRoot': 'Qayta hisoblangan ildiz',
-    'translog.tofuNote': 'Bu sahifada log kaliti mahkamlanmagan, shuning uchun tree head va witness kalitlari isbotning o\'zidan olinadi (birinchi ko\'rishda ishonch). Inclusion isboti baribir imzolangan ildizga tekshiriladi.',
-    'translog.pinLog': 'Bu log kalitini mahkamla',
-    'translog.pinWitness': 'Bu witness kalitini mahkamla',
-    'translog.keyPinned': 'Mahkamlangan',
-    'translog.keyTofu': 'mahkamlanmagan (birinchi ko\'rishda ishonch)',
-    'translog.keyMismatch': 'boshqa kalit mahkamlangan: bu isbot muvaffaqiyatsiz bo\'lishi shart',
-    'translog.clearPins': 'Mahkamlangan kalitlarni unut',
-  },
 };
-
-export function t(lang, key) {
-  const dict = STRINGS[lang] || STRINGS.en;
-  return dict[key] ?? STRINGS.en[key] ?? key;
-}
 
 // app.mjs — the DOM layer. Every decision it renders comes from core.mjs;
 // this file only turns a verdict into pixels, and never decides whether a
