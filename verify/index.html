@@ -786,7 +786,7 @@ body {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>3414c14b7c7be616da4e286ed5cb88afcc1d1249dddafd008d9dc48c61c02168</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>13879ffe6a5f6dd54ed7bff4f8da3a8e44c612646391eebeac5b7dd49e1c0eb1</code></span>
     </div>
   </footer>
 
@@ -12847,6 +12847,22 @@ export function parseUrlPayload(raw, depth = 0) {
     } catch (e) {
       return { error: `bundle parameter is not base64url: ${e.message}` };
     }
+  }
+
+  // Compact detached form: one 256-hex field (digest|signature|issuer).
+  // It is the only complete signature that fits in a version-10 QR code
+  // (261 bytes against a 268-byte byte-mode capacity), so a printed code can
+  // carry a real Ed25519 signature instead of a truncated one.
+  const compact = get('det');
+  if (compact) {
+    const clean = String(compact).trim().toLowerCase();
+    if (!/^[0-9a-f]{256}$/.test(clean)) {
+      return { error: 'compact detached payload needs 256 hex characters: 32-byte digest, 64-byte signature, 32-byte issuer key' };
+    }
+    return {
+      detached: { digestHex: clean.slice(0, 64), sigHex: clean.slice(64, 192), issuerHex: clean.slice(192) },
+      source: 'url-detached-compact',
+    };
   }
 
   const digest = get('digest');
