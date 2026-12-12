@@ -584,6 +584,8 @@ body {
 .qr-parts { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .qr-part-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 11px; color: var(--ink-2); border-bottom: 1px dashed var(--line); padding-bottom: 5px; }
 .qr-parts > .copy-btn { align-self: flex-start; }
+
+.registry-note { display: block; font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 2px; word-break: break-word; }
 </style>
 </head>
 <body>
@@ -792,7 +794,7 @@ body {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>1b75da7b385ccc2355800d11ff0fc4f4c5d55ffc9617f56b679b0a540ad1b137</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>56da4f870bdff25b59f454b496559493b8a55058f3928b73fc4f564f27205283</code></span>
     </div>
   </footer>
 
@@ -12842,6 +12844,9 @@ export function parsePayloadText(raw, depth = 0) {
 const QR_PART = /^#?vpmp-part=([0-9a-f]{8})\.(\d{1,2})\.(\d{1,2})\.([A-Za-z0-9_-]+)$/;
 export const MAX_QR_PARTS = 64;
 const MAX_QR_BYTES = 64 * 1024 * 1024;
+// One QR code holds a few kilobytes; a pasted part claiming megabytes is
+// refused before it is decoded into memory.
+const MAX_QR_PART_BYTES = 64 * 1024;
 
 function qrBase64Bytes(text) {
   const b64 = String(text).replace(/-/g, '+').replace(/_/g, '/');
@@ -12864,7 +12869,7 @@ export function parseQrPart(raw) {
   } catch {
     return null;
   }
-  if (!bytes.length) return null;
+  if (!bytes.length || bytes.length > MAX_QR_PART_BYTES) return null;
   return { group: m[1], index, total, bytes };
 }
 
@@ -17251,6 +17256,14 @@ function renderRegistry() {
     const row = el('div', 'registry-row');
     const main = el('div', 'registry-main');
     main.append(el('span', 'registry-label', e.label || t(state.lang, 'registry.unlabelled')), el('code', 'registry-key', keyFingerprint(e.key) || shortKey(e.key)));
+    const note = [
+      e.statement ? `#${e.sequence ?? 0}` : '',
+      e.status || '',
+      e.not_before || e.not_after ? `${e.not_before || '…'} → ${e.not_after || '…'}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    if (note) main.append(el('span', 'registry-note', note));
     row.append(main, el('span', `registry-source ${e.source}`, t(state.lang, `registry.source.${e.source}`)));
     if (e.source !== 'shipped') {
       const rm = el('button', 'copy-btn', t(state.lang, 'registry.remove'));
