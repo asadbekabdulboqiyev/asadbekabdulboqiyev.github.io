@@ -10,197 +10,196 @@
 /* styles.css — the trust portal's whole visual system.
    No web fonts and no external assets: the page must render identically with
    the network switched off. The monospace stack names JetBrains Mono first so a
-   machine that has it uses it, and falls back to the platform's own mono. */
+   machine that has it uses it, and falls back to the platform's own mono.
+
+   Design language: an audit dossier, not a dashboard. Hairline rules, numbered
+   sections, a proof rail, tabular data in mono, and exactly one state colour
+   (the verdict) carrying meaning at a time. */
 
 :root {
   color-scheme: light dark;
 
-  --bg: #f5f7fa;
-  --bg-grid: rgba(11, 18, 32, 0.045);
-  --panel: #ffffff;
-  --panel-2: #f0f3f8;
-  --line: #d7dfe9;
-  --line-strong: #b8c4d4;
-  --ink: #0b1220;
-  --ink-2: #33415c;
-  --muted: #5f6f86;
+  --bg: #f5f3ee;
+  --bg-dots: rgba(20, 23, 28, 0.07);
+  --panel: #fdfcf9;
+  --panel-2: #f1eee7;
+  --ink: #14171c;
+  --ink-2: #3c4350;
+  --muted: #6f7684;
+  --line: #e2ddd2;
+  --line-strong: #c9c2b4;
+  --accent: #0f6b4f;
+
+  --ok: #0b7a52;
+  --ok-bg: rgba(11, 122, 82, 0.07);
+  --ok-line: rgba(11, 122, 82, 0.35);
+  --warn: #a16207;
+  --warn-bg: rgba(161, 98, 7, 0.08);
+  --warn-line: rgba(161, 98, 7, 0.35);
+  --bad: #b42318;
+  --bad-bg: rgba(180, 35, 24, 0.07);
+  --bad-line: rgba(180, 35, 24, 0.32);
+
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-
-  --ok: #047857;
-  --ok-bg: rgba(4, 120, 87, 0.08);
-  --ok-line: rgba(4, 120, 87, 0.35);
-  --warn: #b45309;
-  --warn-bg: rgba(180, 83, 9, 0.09);
-  --warn-line: rgba(180, 83, 9, 0.35);
-  --bad: #b91c1c;
-  --bad-bg: rgba(185, 28, 28, 0.08);
-  --bad-line: rgba(185, 28, 28, 0.35);
-  --accent: #0e7490;
-  --accent-bg: rgba(14, 116, 144, 0.08);
-
-  --radius: 14px;
-  --shadow: 0 1px 2px rgba(11, 18, 32, 0.05), 0 12px 32px -18px rgba(11, 18, 32, 0.25);
+  --radius: 4px;
 }
 
 :root[data-theme="dark"] {
-  --bg: #060a11;
-  --bg-grid: rgba(148, 180, 220, 0.05);
-  --panel: #0c1320;
-  --panel-2: #0f1828;
-  --line: #1d2a3d;
-  --line-strong: #2c3d57;
-  --ink: #e7eefb;
-  --ink-2: #b7c5da;
-  --muted: #8598b4;
+  --bg: #06080c;
+  --bg-dots: rgba(180, 200, 225, 0.06);
+  --panel: #0b0f16;
+  --panel-2: #0e141d;
+  --ink: #ece9e2;
+  --ink-2: #b9c1cc;
+  --muted: #7e8a99;
+  --line: #1c2430;
+  --line-strong: #2c3846;
+  --accent: #48e0a4;
 
   --ok: #34d399;
-  --ok-bg: rgba(52, 211, 153, 0.08);
-  --ok-line: rgba(52, 211, 153, 0.32);
+  --ok-bg: rgba(52, 211, 153, 0.07);
+  --ok-line: rgba(52, 211, 153, 0.3);
   --warn: #fbbf24;
-  --warn-bg: rgba(251, 191, 36, 0.08);
+  --warn-bg: rgba(251, 191, 36, 0.07);
   --warn-line: rgba(251, 191, 36, 0.3);
   --bad: #f87171;
-  --bad-bg: rgba(248, 113, 113, 0.08);
-  --bad-line: rgba(248, 113, 113, 0.32);
-  --accent: #22d3ee;
-  --accent-bg: rgba(34, 211, 238, 0.08);
-
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.02), 0 18px 50px -24px rgba(0, 0, 0, 0.8);
+  --bad-bg: rgba(248, 113, 113, 0.07);
+  --bad-line: rgba(248, 113, 113, 0.3);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #060a11;
-    --bg-grid: rgba(148, 180, 220, 0.05);
-    --panel: #0c1320;
-    --panel-2: #0f1828;
-    --line: #1d2a3d;
-    --line-strong: #2c3d57;
-    --ink: #e7eefb;
-    --ink-2: #b7c5da;
-    --muted: #8598b4;
+    --bg: #06080c;
+    --bg-dots: rgba(180, 200, 225, 0.06);
+    --panel: #0b0f16;
+    --panel-2: #0e141d;
+    --ink: #ece9e2;
+    --ink-2: #b9c1cc;
+    --muted: #7e8a99;
+    --line: #1c2430;
+    --line-strong: #2c3846;
+    --accent: #48e0a4;
     --ok: #34d399;
-    --ok-bg: rgba(52, 211, 153, 0.08);
-    --ok-line: rgba(52, 211, 153, 0.32);
+    --ok-bg: rgba(52, 211, 153, 0.07);
+    --ok-line: rgba(52, 211, 153, 0.3);
     --warn: #fbbf24;
-    --warn-bg: rgba(251, 191, 36, 0.08);
+    --warn-bg: rgba(251, 191, 36, 0.07);
     --warn-line: rgba(251, 191, 36, 0.3);
     --bad: #f87171;
-    --bad-bg: rgba(248, 113, 113, 0.08);
-    --bad-line: rgba(248, 113, 113, 0.32);
-    --accent: #22d3ee;
-    --accent-bg: rgba(34, 211, 238, 0.08);
-    --shadow: 0 1px 0 rgba(255, 255, 255, 0.02), 0 18px 50px -24px rgba(0, 0, 0, 0.8);
+    --bad-bg: rgba(248, 113, 113, 0.07);
+    --bad-line: rgba(248, 113, 113, 0.3);
   }
 }
 
 * { box-sizing: border-box; }
-
 html, body { margin: 0; padding: 0; }
 
 body {
   background-color: var(--bg);
-  background-image:
-    linear-gradient(var(--bg-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
-  background-size: 32px 32px;
+  background-image: radial-gradient(var(--bg-dots) 0.7px, transparent 0.7px);
+  background-size: 18px 18px;
   color: var(--ink);
   font-family: var(--sans);
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.62;
   -webkit-font-smoothing: antialiased;
 }
 
-.app { max-width: 1180px; margin: 0 auto; padding: 22px 22px 60px; }
+.app { max-width: 1200px; margin: 0 auto; padding: 20px 28px 72px; }
 
-/* ------------------------------- top bar -------------------------------- */
+/* ------------------------------- masthead -------------------------------- */
 
-.topbar {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 16px; padding: 10px 0 26px;
+.masthead {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 8px 0 18px; border-bottom: 1px solid var(--line);
 }
-
-.brand { display: flex; align-items: center; gap: 11px; }
-.brand-mark {
-  width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
-  background: var(--ink); color: var(--bg);
-  font-family: var(--mono); font-weight: 800; font-size: 17px; letter-spacing: -0.04em;
+.wordmark { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.wordmark-glyph {
+  width: 28px; height: 28px; border-radius: 3px; display: inline-grid; place-items: center;
+  background: var(--ink); color: var(--bg); font-family: var(--mono); font-weight: 800;
+  font-size: 14px; align-self: center; letter-spacing: -0.04em;
 }
-:root[data-theme="dark"] .brand-mark { background: var(--accent); color: #04121a; }
-.brand-name { font-family: var(--mono); font-weight: 700; letter-spacing: 0.01em; }
-.brand-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.14em; }
-
-.controls { display: flex; align-items: center; gap: 8px; }
+:root[data-theme="dark"] .wordmark-glyph { background: var(--accent); color: #04120c; }
+.wordmark-name { font-family: var(--mono); font-weight: 800; letter-spacing: 0.22em; font-size: 15px; }
+.wordmark-sub {
+  font-family: var(--mono); font-size: 10px; color: var(--muted);
+  letter-spacing: 0.18em; text-transform: uppercase; white-space: nowrap;
+}
+.controls { display: flex; align-items: center; gap: 8px; flex: none; }
 
 .icon-btn {
-  appearance: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink-2);
-  height: 34px; min-width: 34px; padding: 0 9px; border-radius: 9px; cursor: pointer;
-  font-family: var(--mono); font-size: 12px; font-weight: 600;
+  appearance: none; border: 1px solid var(--line); background: transparent; color: var(--ink-2);
+  height: 30px; min-width: 30px; padding: 0 8px; border-radius: var(--radius); cursor: pointer;
+  font-family: var(--mono); font-size: 12px;
 }
 .icon-btn:hover { border-color: var(--line-strong); color: var(--ink); }
 
-.lang { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.lang { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .lang button {
   appearance: none; border: 0; background: transparent; color: var(--muted);
-  font-family: var(--mono); font-size: 12px; font-weight: 700; padding: 8px 11px; cursor: pointer;
+  font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 6px 10px; cursor: pointer;
+  letter-spacing: 0.06em;
 }
 .lang button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
-:root[data-theme="dark"] .lang button[aria-pressed="true"] { background: var(--accent); color: #04121a; }
+:root[data-theme="dark"] .lang button[aria-pressed="true"] { background: var(--accent); color: #04120c; }
 
-/* -------------------------------- hero ---------------------------------- */
+/* --------------------------------- hero ---------------------------------- */
 
-.hero { padding: 8px 0 26px; max-width: 860px; }
-.eyebrow {
-  font-family: var(--mono); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--accent); display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+.hero { padding: 54px 0 42px; max-width: 900px; }
+.hero-kicker {
+  display: flex; align-items: center; gap: 9px; font-family: var(--mono);
+  font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted);
+  margin-bottom: 22px;
 }
-.eyebrow::before { content: ""; width: 22px; height: 1px; background: var(--accent); display: inline-block; }
+.pulse {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent);
+}
 .hero h1 {
-  font-family: var(--mono); font-size: clamp(28px, 4.6vw, 46px); line-height: 1.08;
-  letter-spacing: -0.03em; margin: 0 0 14px; font-weight: 700;
+  font-family: var(--mono); font-size: clamp(40px, 7.4vw, 82px); line-height: 0.98;
+  letter-spacing: -0.055em; font-weight: 700; margin: 0 0 22px; color: var(--ink);
+  text-wrap: balance;
 }
-.hero p { color: var(--muted); margin: 0; max-width: 760px; font-size: 15px; }
+.hero-lead { color: var(--muted); margin: 0; max-width: 720px; font-size: 15.5px; }
+.hero-meta { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 22px; }
 .offline-pill {
-  display: inline-flex; align-items: center; gap: 7px; margin-top: 16px;
-  border: 1px solid var(--line); background: var(--panel); border-radius: 999px;
-  padding: 5px 12px; font-family: var(--mono); font-size: 11px; color: var(--muted);
+  display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line);
+  border-radius: 999px; padding: 4px 11px; font-family: var(--mono); font-size: 10.5px;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2);
 }
-.offline-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
+.offline-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.hero-note { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; }
 
-/* ------------------------------- verdict -------------------------------- */
+/* -------------------------------- verdict -------------------------------- */
 
 .verdict {
-  border: 1px solid var(--line); background: var(--panel); border-radius: var(--radius);
-  box-shadow: var(--shadow); padding: 22px 24px; display: flex; gap: 20px; align-items: flex-start;
-  position: relative; overflow: hidden; margin-bottom: 22px;
+  display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 26px; align-items: start;
+  border: 1px solid var(--line); border-left: 3px solid var(--line-strong);
+  background: var(--panel); border-radius: var(--radius); padding: 26px 28px;
+  margin-bottom: 54px;
 }
-.verdict::before {
-  content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--line-strong);
-}
-.verdict[data-state="verified"]::before { background: var(--ok); }
-.verdict[data-state="unpinned"]::before,
-.verdict[data-state="detached-valid"]::before { background: var(--warn); }
-.verdict[data-state="invalid"]::before,
-.verdict[data-state="detached-invalid"]::before,
-.verdict[data-state="error"]::before { background: var(--bad); }
+.verdict[data-state="verified"] { border-left-color: var(--ok); }
+.verdict[data-state="unpinned"], .verdict[data-state="detached-valid"] { border-left-color: var(--warn); }
+.verdict[data-state="invalid"], .verdict[data-state="detached-invalid"], .verdict[data-state="error"] { border-left-color: var(--bad); }
 
-.verdict-icon {
-  width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center;
-  border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); flex: none;
-  font-size: 20px;
+.seal { width: 104px; height: 104px; color: var(--muted); align-self: center; }
+.seal svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.seal .seal-ring { fill: none; stroke: currentColor; stroke-width: 1.1; opacity: 0.55; }
+.seal .seal-ring-inner { fill: none; stroke: currentColor; stroke-width: 0.6; stroke-dasharray: 1 3; opacity: 0.7; }
+.seal .seal-tick { stroke: currentColor; stroke-width: 0.8; opacity: 0.45; }
+.seal .seal-glyph {
+  fill: currentColor; font-family: var(--mono); font-size: 30px; font-weight: 700;
+  dominant-baseline: central;
 }
-.verdict[data-state="verified"] .verdict-icon { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
-.verdict[data-state="unpinned"] .verdict-icon,
-.verdict[data-state="detached-valid"] .verdict-icon { color: var(--warn); border-color: var(--warn-line); background: var(--warn-bg); }
-.verdict[data-state="invalid"] .verdict-icon,
-.verdict[data-state="detached-invalid"] .verdict-icon,
-.verdict[data-state="error"] .verdict-icon { color: var(--bad); border-color: var(--bad-line); background: var(--bad-bg); }
+.verdict[data-state="verified"] .seal { color: var(--ok); }
+.verdict[data-state="unpinned"] .seal, .verdict[data-state="detached-valid"] .seal { color: var(--warn); }
+.verdict[data-state="invalid"] .seal, .verdict[data-state="detached-invalid"] .seal, .verdict[data-state="error"] .seal { color: var(--bad); }
 
-.verdict-main { min-width: 0; flex: 1; }
+.verdict-copy { min-width: 0; }
 .verdict-badge {
-  display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 800;
-  letter-spacing: 0.12em; padding: 4px 9px; border-radius: 6px;
+  display: inline-block; font-family: var(--mono); font-size: 10.5px; font-weight: 800;
+  letter-spacing: 0.16em; padding: 3px 8px; border-radius: 3px;
   border: 1px solid var(--line); color: var(--muted); background: var(--panel-2);
 }
 .verdict[data-state="verified"] .verdict-badge { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
@@ -211,197 +210,245 @@ body {
 .verdict[data-state="error"] .verdict-badge { color: var(--bad); border-color: var(--bad-line); background: var(--bad-bg); }
 
 .verdict-title {
-  font-family: var(--mono); font-size: clamp(20px, 3vw, 27px); font-weight: 700;
-  letter-spacing: -0.02em; margin: 8px 0 4px; line-height: 1.2; word-break: break-word;
+  font-family: var(--mono); font-size: clamp(21px, 3.2vw, 30px); font-weight: 700;
+  letter-spacing: -0.03em; line-height: 1.15; margin: 10px 0 6px; word-break: break-word;
 }
-.verdict-sub { color: var(--muted); font-size: 14px; max-width: 820px; }
+.verdict-sub { color: var(--muted); margin: 0; font-size: 14px; max-width: 820px; }
 .verdict-reason {
-  font-family: var(--mono); font-size: 12.5px; color: var(--bad); background: var(--bad-bg);
-  border: 1px solid var(--bad-line); border-radius: 8px; padding: 8px 11px; margin-top: 12px;
-  word-break: break-word;
+  margin-top: 14px; font-family: var(--mono); font-size: 12px; color: var(--bad);
+  background: var(--bad-bg); border: 1px solid var(--bad-line); border-radius: var(--radius);
+  padding: 8px 11px; word-break: break-word;
 }
-
 .verdict-meta {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px; margin: 16px 0 0;
+  display: flex; flex-wrap: wrap; gap: 0; margin: 20px 0 0;
+  border-top: 1px solid var(--line); padding-top: 0;
 }
 .verdict-meta > div {
-  border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; background: var(--panel-2); min-width: 0;
+  padding: 12px 18px 0 0; margin-right: 18px; border-right: 1px solid var(--line);
+  min-width: 0; max-width: 100%;
 }
+.verdict-meta > div:last-child { border-right: 0; margin-right: 0; padding-right: 0; }
 .verdict-meta dt {
-  font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em;
-  color: var(--muted); margin: 0 0 2px;
+  font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.13em; text-transform: uppercase;
+  color: var(--muted); margin: 0 0 3px;
 }
 .verdict-meta dd { margin: 0; font-family: var(--mono); font-size: 12px; color: var(--ink-2); word-break: break-word; }
 
-/* -------------------------------- cards --------------------------------- */
+/* ------------------------------- sections -------------------------------- */
 
-.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 22px; }
-@media (max-width: 940px) { .grid { grid-template-columns: 1fr; } }
+.section { margin-bottom: 54px; }
+.section-head { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+.section-head.sub { margin-top: 40px; }
+.section-num { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.1em; }
+.section-head h2 {
+  font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.16em;
+  text-transform: uppercase; margin: 0; white-space: nowrap;
+}
+.rule { flex: 1; height: 1px; background: var(--line); }
+.ledger-summary { font-family: var(--mono); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
 
-.card {
-  border: 1px solid var(--line); background: var(--panel); border-radius: var(--radius);
-  padding: 18px; box-shadow: var(--shadow); min-width: 0; display: flex; flex-direction: column; gap: 10px;
+/* --------------------------------- tabs ---------------------------------- */
+
+.tabs { display: flex; gap: 0; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
+.tab {
+  appearance: none; border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  font-family: var(--mono); font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; padding: 10px 18px; border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
 }
-.card h2 {
-  font-family: var(--mono); font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em;
-  margin: 0; color: var(--ink); display: flex; align-items: center; gap: 8px;
-}
-.card h2 .num {
-  width: 20px; height: 20px; border-radius: 5px; display: inline-grid; place-items: center;
-  background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); font-size: 10px;
-}
-.card p { margin: 0; color: var(--muted); font-size: 13px; }
-.card .spacer { flex: 1; }
+.tab:hover { color: var(--ink-2); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+:root[data-theme="dark"] .tab[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--ink); }
+
+.tab-panel { max-width: 860px; }
+.panel-hint { color: var(--muted); font-size: 13.5px; margin: 0 0 16px; max-width: 680px; }
+
+.input-row { display: flex; gap: 9px; align-items: stretch; }
+.input-row .field { flex: 1; min-width: 0; }
 
 .field {
-  width: 100%; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
-  border-radius: 9px; padding: 9px 11px; font-family: var(--mono); font-size: 12px; outline: none;
+  width: 100%; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  border-radius: var(--radius); padding: 9px 12px; font-family: var(--mono); font-size: 12px; outline: none;
 }
-.field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
-textarea.field { resize: vertical; min-height: 64px; }
+.field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+.field::placeholder { color: var(--muted); opacity: 0.75; }
 
 .btn {
-  appearance: none; cursor: pointer; border: 1px solid var(--line); background: var(--panel-2);
-  color: var(--ink); border-radius: 9px; padding: 9px 13px; font-family: var(--mono); font-size: 12px;
-  font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  appearance: none; cursor: pointer; border: 1px solid var(--line); background: var(--panel);
+  color: var(--ink); border-radius: var(--radius); padding: 8px 14px;
+  font-family: var(--mono); font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
 }
 .btn:hover { border-color: var(--line-strong); }
 .btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-:root[data-theme="dark"] .btn.primary { background: var(--accent); color: #04121a; border-color: var(--accent); }
+:root[data-theme="dark"] .btn.primary { background: var(--accent); color: #04120c; border-color: var(--accent); }
 .btn.ghost { background: transparent; }
 .btn.danger { color: var(--bad); border-color: var(--bad-line); background: var(--bad-bg); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-row { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 12px; }
+
+/* ------------------------------ viewfinder ------------------------------- */
+
+.viewfinder { position: relative; display: none; margin-top: 18px; max-width: 520px; }
+.viewfinder.on { display: block; }
+#camera { width: 100%; display: block; border-radius: var(--radius); background: #000; aspect-ratio: 4 / 3; object-fit: cover; }
+.vf-corner { position: absolute; width: 24px; height: 24px; border-color: var(--accent); border-style: solid; border-width: 0; pointer-events: none; }
+.vf-corner.tl { top: 10px; left: 10px; border-top-width: 2px; border-left-width: 2px; }
+.vf-corner.tr { top: 10px; right: 10px; border-top-width: 2px; border-right-width: 2px; }
+.vf-corner.bl { bottom: 10px; left: 10px; border-bottom-width: 2px; border-left-width: 2px; }
+.vf-corner.br { bottom: 10px; right: 10px; border-bottom-width: 2px; border-right-width: 2px; }
+
+.micro-note { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 9px; word-break: break-word; }
+.micro-label {
+  font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.15em;
+  color: var(--muted); margin: 22px 0 10px;
+}
+.micro-label:first-child { margin-top: 0; }
+
+/* -------------------------------- dropzone ------------------------------- */
 
 .dropzone {
-  border: 1.5px dashed var(--line-strong); border-radius: 11px; padding: 18px 12px; text-align: center;
-  color: var(--muted); font-family: var(--mono); font-size: 12px; cursor: pointer; background: var(--panel-2);
-  transition: border-color 0.15s, background 0.15s;
+  border: 1px dashed var(--line-strong); border-radius: var(--radius);
+  padding: 30px 18px; display: flex; flex-direction: column; align-items: center; gap: 5px;
+  color: var(--muted); cursor: pointer; background: var(--panel);
+  font-family: var(--mono); font-size: 12px; text-align: center;
 }
-.dropzone:hover, .dropzone.over { border-color: var(--accent); background: var(--accent-bg); color: var(--ink); }
+.dropzone:hover, .dropzone.over { border-color: var(--accent); color: var(--ink); background: var(--panel-2); }
 .dropzone input[type="file"] { display: none; }
+.drop-glyph { font-size: 18px; line-height: 1; }
+.drop-label { font-weight: 700; letter-spacing: 0.04em; }
+.drop-sub { font-size: 10.5px; opacity: 0.8; }
 
-.file-note { font-family: var(--mono); font-size: 11px; color: var(--muted); word-break: break-word; }
-.file-note strong { color: var(--ink-2); font-weight: 600; }
+/* -------------------------------- toggle --------------------------------- */
 
-.toggle-row { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 12px; color: var(--ink-2); }
-.switch { position: relative; width: 38px; height: 21px; flex: none; }
+.toggle-row { display: flex; align-items: center; gap: 11px; margin-top: 18px; }
+.toggle-label { font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); cursor: pointer; }
+.switch { position: relative; width: 36px; height: 20px; flex: none; }
 .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
 .switch .slider {
   position: absolute; inset: 0; border-radius: 999px; background: var(--line-strong);
   transition: background 0.15s; cursor: pointer;
 }
 .switch .slider::after {
-  content: ""; position: absolute; width: 15px; height: 15px; border-radius: 50%;
+  content: ""; position: absolute; width: 14px; height: 14px; border-radius: 50%;
   left: 3px; top: 3px; background: var(--panel); transition: transform 0.15s;
 }
 .switch input:checked + .slider { background: var(--bad); }
-.switch input:checked + .slider::after { transform: translateX(17px); }
+.switch input:checked + .slider::after { transform: translateX(16px); }
 
-#cameraWrap { display: none; }
-#cameraWrap.on { display: block; }
-#camera { width: 100%; border-radius: 10px; background: #000; aspect-ratio: 4 / 3; object-fit: cover; }
-.camera-note { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 6px; }
+/* -------------------------------- dossier -------------------------------- */
 
-/* ------------------------------ inspector ------------------------------- */
+.dossier { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: 44px; align-items: start; }
 
-.inspector {
-  border: 1px solid var(--line); background: var(--panel); border-radius: var(--radius);
-  box-shadow: var(--shadow); margin-bottom: 22px; overflow: hidden;
+.rail {
+  list-style: none; margin: 0; padding: 0 0 0 26px; border-left: 1px solid var(--line);
+  display: flex; flex-direction: column;
 }
-.inspector > header {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 15px 19px; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none;
+.step { position: relative; padding-bottom: 26px; min-width: 0; }
+.step:last-child { padding-bottom: 0; }
+.step::before {
+  content: ""; position: absolute; left: -31px; top: 7px; width: 9px; height: 9px;
+  border-radius: 50%; background: var(--panel); border: 1px solid var(--line-strong);
 }
-.inspector > header h2 { margin: 0; font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
-.inspector > header .chev { font-family: var(--mono); color: var(--muted); transition: transform 0.15s; }
-.inspector[data-open="true"] > header .chev { transform: rotate(90deg); }
-.inspector-body { display: none; padding: 19px; }
-.inspector[data-open="true"] .inspector-body { display: block; }
-
-.steps { list-style: none; margin: 0 0 20px; padding: 0; display: flex; flex-direction: column; gap: 12px; counter-reset: step; }
-.step {
-  border: 1px solid var(--line); border-radius: 11px; background: var(--panel-2);
-  padding: 13px 15px; min-width: 0;
-}
+.step[data-status="ok"]::before { background: var(--ok); border-color: var(--ok); }
+.step[data-status="bad"]::before { background: var(--bad); border-color: var(--bad); }
 .step-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-.step-num {
-  font-family: var(--mono); font-size: 10px; font-weight: 800; width: 20px; height: 20px;
-  display: inline-grid; place-items: center; border-radius: 5px; background: var(--panel);
-  border: 1px solid var(--line); color: var(--muted);
-}
-.step-title { font-family: var(--mono); font-size: 12.5px; font-weight: 700; }
+.step-num { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.1em; }
+.step-title { font-family: var(--mono); font-size: 12.5px; font-weight: 700; letter-spacing: 0.03em; }
 .step-status {
-  font-family: var(--mono); font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
-  padding: 2px 7px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted);
+  font-family: var(--mono); font-size: 9.5px; font-weight: 800; letter-spacing: 0.1em;
+  padding: 2px 6px; border-radius: 3px; border: 1px solid var(--line); color: var(--muted);
   margin-left: auto;
 }
 .step-status.ok { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
 .step-status.bad { color: var(--bad); border-color: var(--bad-line); background: var(--bad-bg); }
-.step-status.na { color: var(--muted); }
-.step-body { margin-top: 9px; display: flex; flex-direction: column; gap: 7px; }
-.step-hint { font-size: 12.5px; color: var(--muted); margin: 0; }
+.step-body { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.step-hint { font-size: 12.5px; color: var(--muted); margin: 0; max-width: 640px; }
 
-.kv { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 6px 12px; align-items: baseline; }
-.kv dt { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
-.kv dd { margin: 0; font-family: var(--mono); font-size: 12px; color: var(--ink-2); word-break: break-all; }
+.kv { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 5px 14px; align-items: baseline; margin: 0; }
+.kv dt { font-family: var(--mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); word-break: break-all; }
 
-.hash {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  font-family: var(--mono); font-size: 12px; word-break: break-all;
+.hash { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-family: var(--mono); font-size: 11.5px; }
+.hash code {
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 3px;
+  padding: 4px 7px; word-break: break-all; color: var(--ink-2);
 }
-.hash code { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; }
 .copy-btn {
-  appearance: none; border: 1px solid var(--line); background: var(--panel); color: var(--muted);
-  border-radius: 6px; padding: 3px 8px; font-family: var(--mono); font-size: 10.5px; cursor: pointer;
+  appearance: none; border: 1px solid var(--line); background: transparent; color: var(--muted);
+  border-radius: 3px; padding: 2px 7px; font-family: var(--mono); font-size: 9.5px;
+  letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
 }
 .copy-btn:hover { color: var(--ink); border-color: var(--line-strong); }
 
-.worker-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11px; }
-.worker-table th, .worker-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.worker-table th { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 9.5px; letter-spacing: 0.08em; }
+.worker-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 10.5px; margin-top: 2px; }
+.worker-table th, .worker-table td { text-align: left; padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.worker-table th { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 9px; letter-spacing: 0.1em; }
 .worker-table td { color: var(--ink-2); word-break: break-all; }
 
-.check-list { display: flex; flex-direction: column; gap: 4px; }
-.check {
-  display: flex; gap: 9px; align-items: baseline; padding: 6px 9px; border-radius: 7px;
-  font-family: var(--mono); font-size: 11.5px; border: 1px solid transparent;
+/* --------------------------------- facts --------------------------------- */
+
+.facts { min-width: 0; }
+.facts-empty { font-family: var(--mono); font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
+.fact-table { margin: 0 0 22px; }
+.fact-table > div {
+  display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px;
+  padding: 8px 0; border-bottom: 1px solid var(--line); align-items: baseline;
 }
-.check.ok { background: var(--ok-bg); }
-.check.bad { background: var(--bad-bg); border-color: var(--bad-line); }
-.check .mark { font-weight: 800; flex: none; }
+.fact-table dt {
+  font-family: var(--mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted);
+}
+.fact-table dd { margin: 0; font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); word-break: break-word; }
+
+.hist-wrap { border-top: 1px solid var(--line); padding-top: 4px; margin-bottom: 20px; }
+.hist { position: relative; height: 84px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--line-strong); padding-top: 18px; }
+.hist .bar { flex: 1; min-width: 3px; background: var(--accent); opacity: 0.55; border-radius: 1px 1px 0 0; }
+.hist .bar:hover { opacity: 0.9; }
+.hist .marker { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink-2); opacity: 0.6; }
+.hist .marker span {
+  position: absolute; top: -15px; left: 2px; font-family: var(--mono); font-size: 8.5px;
+  color: var(--muted); white-space: nowrap; letter-spacing: 0.04em;
+}
+.hist-axis { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 9px; color: var(--muted); padding-top: 5px; }
+
+/* ------------------------------ check ledger ----------------------------- */
+
+.check-list { display: flex; flex-direction: column; }
+.check {
+  display: grid; grid-template-columns: 16px 190px minmax(0, 1fr); gap: 10px; align-items: baseline;
+  padding: 8px 0; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 11px;
+}
+.check .mark { font-weight: 800; }
 .check.ok .mark { color: var(--ok); }
 .check.bad .mark { color: var(--bad); }
-.check .name { font-weight: 700; flex: none; }
+.check .name { color: var(--ink); font-weight: 600; }
+.check .worker { color: var(--muted); }
 .check .detail { color: var(--muted); word-break: break-word; }
+.check.bad { background: linear-gradient(90deg, var(--bad-bg), transparent 70%); }
 
-.section-label {
-  font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.11em;
-  color: var(--muted); margin: 18px 0 8px; display: flex; align-items: center; gap: 8px;
-}
-.section-label::after { content: ""; height: 1px; flex: 1; background: var(--line); }
-.section-label:first-child { margin-top: 0; }
-
-.error-list { display: flex; flex-direction: column; gap: 6px; }
+.error-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .error-item {
-  font-family: var(--mono); font-size: 11.5px; color: var(--bad); background: var(--bad-bg);
-  border: 1px solid var(--bad-line); border-radius: 7px; padding: 7px 10px; word-break: break-word;
+  font-family: var(--mono); font-size: 11px; color: var(--bad); background: var(--bad-bg);
+  border-left: 2px solid var(--bad); padding: 7px 10px; word-break: break-word;
 }
 .warn-item {
-  font-family: var(--mono); font-size: 11.5px; color: var(--warn); background: var(--warn-bg);
-  border: 1px solid var(--warn-line); border-radius: 7px; padding: 7px 10px; word-break: break-word;
+  font-family: var(--mono); font-size: 11px; color: var(--warn); background: var(--warn-bg);
+  border-left: 2px solid var(--warn); padding: 7px 10px; word-break: break-word;
 }
-
-.pin-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.pin-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
 .pin-note { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
 
-/* -------------------------------- footer -------------------------------- */
+/* -------------------------------- colophon ------------------------------- */
 
-footer { border-top: 1px solid var(--line); padding-top: 20px; color: var(--muted); font-size: 12.5px; }
-footer p { margin: 0 0 10px; max-width: 900px; }
-footer .mono { font-family: var(--mono); font-size: 10.5px; word-break: break-all; }
-footer strong { color: var(--ink-2); }
+.colophon { border-top: 1px solid var(--line); padding-top: 24px; }
+.colophon-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.colophon p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; max-width: 420px; }
+.colophon .micro-label { margin-top: 0; }
+.colophon-hashes {
+  display: flex; flex-direction: column; gap: 4px; margin-top: 24px;
+  font-family: var(--mono); font-size: 10px; color: var(--muted); word-break: break-all;
+}
+.colophon-hashes code { color: var(--ink-2); }
 
 .hidden { display: none !important; }
 .sr-only {
@@ -409,24 +456,46 @@ footer strong { color: var(--ink-2); }
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
 
+@media (max-width: 980px) {
+  .dossier { grid-template-columns: 1fr; gap: 34px; }
+  .colophon-grid { grid-template-columns: 1fr; gap: 18px; }
+}
+
 @media (max-width: 640px) {
-  .app { padding: 16px 14px 44px; }
-  .verdict { flex-direction: column; gap: 12px; padding: 18px; }
+  .app { padding: 14px 16px 48px; }
+  .hero { padding: 34px 0 30px; }
+  .verdict { grid-template-columns: 1fr; gap: 16px; padding: 20px; }
+  .seal { width: 72px; height: 72px; }
+  .verdict-meta > div { border-right: 0; padding-right: 0; margin-right: 0; width: 100%; }
+  .input-row { flex-direction: column; }
+  .check { grid-template-columns: 16px minmax(0, 1fr); }
+  .check .detail { grid-column: 2; }
   .kv { grid-template-columns: 1fr; }
-  .topbar { padding-bottom: 18px; }
+  .fact-table > div { grid-template-columns: 1fr; gap: 2px; }
+  .wordmark-sub { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+@media print {
+  body { background: #fff; color: #000; }
+  .masthead .controls, .tabs, .tab-panel, .colophon, .pin-row, .btn, .copy-btn { display: none !important; }
+  .app { max-width: none; padding: 0; }
+  .verdict, .section { break-inside: avoid; }
+  .dossier { grid-template-columns: 1fr; }
 }
 </style>
 </head>
 <body>
 <div class="app">
 
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">S</div>
-      <div>
-        <div class="brand-name">Sift</div>
-        <div class="brand-sub" data-i18n="app.tagline">Sift · Trust Portal</div>
-      </div>
+  <header class="masthead">
+    <div class="wordmark">
+      <span class="wordmark-glyph" aria-hidden="true">S</span>
+      <span class="wordmark-name">SIFT</span>
+      <span class="wordmark-sub">TRUST PORTAL</span>
     </div>
     <div class="controls">
       <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle theme" title="Toggle theme">◐</button>
@@ -438,99 +507,153 @@ footer strong { color: var(--ink-2); }
   </header>
 
   <section class="hero">
-    <div class="eyebrow">vpmp/v1 · web crypto · client-side</div>
-    <h1 data-i18n="app.title">Cryptographic Trust Verifier</h1>
-    <p data-i18n="app.lead">Verify a Sift certificate completely offline. Every check runs in this page with the Web Crypto API: the signature, the canonical digest and the Merkle commitments are recomputed from the file itself. Nothing is uploaded.</p>
-    <div class="offline-pill"><span class="dot" aria-hidden="true"></span><span data-i18n="app.offline">zero backend · works offline</span></div>
-  </section>
-
-  <section class="verdict" id="verdict" data-state="idle" aria-live="polite">
-    <div class="verdict-icon" id="verdictIcon" aria-hidden="true">◇</div>
-    <div class="verdict-main">
-      <span class="verdict-badge" id="verdictBadge" data-i18n="verdict.awaiting">AWAITING EVIDENCE</span>
-      <div class="verdict-title" id="verdictTitle" data-i18n="verdict.awaitingTitle">No certificate loaded</div>
-      <div class="verdict-sub" id="verdictSub" data-i18n="verdict.awaitingSub">Scan a QR code, drop a certificate file, or load the sample to see the proof pipeline.</div>
-      <div class="verdict-reason hidden" id="verdictReason"></div>
-      <dl class="verdict-meta hidden" id="verdictMeta"></dl>
+    <div class="hero-kicker">
+      <span class="pulse" aria-hidden="true"></span>
+      <span data-i18n="app.kicker">vpmp/v1 · web crypto · zero backend</span>
+    </div>
+    <h1 data-i18n="app.title">Trust, recomputed.</h1>
+    <p class="hero-lead" data-i18n="app.lead">Verify a Sift certificate completely offline. Every check runs in this page with the Web Crypto API: the signature, the canonical digest and the Merkle commitments are recomputed from the file itself. Nothing is uploaded.</p>
+    <div class="hero-meta">
+      <span class="offline-pill"><span class="dot" aria-hidden="true"></span><span data-i18n="app.offline">works offline</span></span>
+      <span class="hero-note" data-i18n="app.standards">RFC 6962 · RFC 8032 · canonical JSON</span>
     </div>
   </section>
 
-  <section class="grid">
+  <section class="verdict" id="verdict" data-state="idle" aria-live="polite">
+    <div class="seal" id="verdictSeal" aria-hidden="true"></div>
+    <div class="verdict-copy">
+      <span class="verdict-badge" id="verdictBadge" data-i18n="verdict.awaiting">AWAITING EVIDENCE</span>
+      <h2 class="verdict-title" id="verdictTitle" data-i18n="verdict.awaitingTitle">No certificate loaded</h2>
+      <p class="verdict-sub" id="verdictSub" data-i18n="verdict.awaitingSub">Scan a QR code, drop a certificate file, or load the sample to see the proof pipeline.</p>
+      <div class="verdict-reason" id="verdictReason" hidden></div>
+      <dl class="verdict-meta" id="verdictMeta"></dl>
+    </div>
+  </section>
 
-    <article class="card">
-      <h2><span class="num">1</span><span data-i18n="qr.title">QR / link payload</span></h2>
-      <p data-i18n="qr.hint">Paste a verification URL or the payload from a printed certificate, or scan it with the camera.</p>
-      <input class="field" id="qrInput" type="text" spellcheck="false" autocomplete="off" data-i18n-ph="qr.placeholder" placeholder="https://…/verify/#vpmp=…  or  #vpmp=…">
-      <div class="btn-row">
+  <section class="section" id="intake">
+    <div class="section-head">
+      <span class="section-num">01</span>
+      <h2 data-i18n="section.intake">Evidence intake</h2>
+      <span class="rule" aria-hidden="true"></span>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Evidence intake">
+      <button class="tab" id="tabScan" type="button" role="tab" aria-selected="true" aria-controls="panelScan" data-tab="scan" data-i18n="tabs.scan">Scan / link</button>
+      <button class="tab" id="tabFile" type="button" role="tab" aria-selected="false" aria-controls="panelFile" data-tab="file" data-i18n="tabs.file">Certificate file</button>
+      <button class="tab" id="tabDemo" type="button" role="tab" aria-selected="false" aria-controls="panelDemo" data-tab="demo" data-i18n="tabs.demo">Demo</button>
+    </div>
+
+    <div class="tab-panel" id="panelScan" role="tabpanel" aria-labelledby="tabScan">
+      <p class="panel-hint" data-i18n="qr.hint">Paste a verification URL or the payload from a printed certificate, or scan it with the camera.</p>
+      <div class="input-row">
+        <input class="field" id="qrInput" type="text" spellcheck="false" autocomplete="off" data-i18n-ph="qr.placeholder" placeholder="https://…/verify/#vpmp=…  or  #vpmp=…">
         <button class="btn primary" id="qrVerify" type="button" data-i18n="qr.verify">Verify payload</button>
+      </div>
+      <div class="btn-row">
         <button class="btn" id="qrScan" type="button" data-i18n="qr.scan">Scan certificate QR</button>
+        <button class="btn danger hidden" id="qrStop" type="button" data-i18n="qr.stop">Stop camera</button>
       </div>
-      <div id="cameraWrap">
+      <div class="viewfinder" id="cameraWrap">
         <video id="camera" autoplay playsinline muted></video>
-        <div class="camera-note" id="cameraNote" data-i18n="qr.scanning">Point the camera at the QR code…</div>
-        <button class="btn danger" id="qrStop" type="button" data-i18n="qr.stop">Stop camera</button>
+        <span class="vf-corner tl" aria-hidden="true"></span>
+        <span class="vf-corner tr" aria-hidden="true"></span>
+        <span class="vf-corner bl" aria-hidden="true"></span>
+        <span class="vf-corner br" aria-hidden="true"></span>
       </div>
-      <div class="file-note" id="qrStatus"></div>
-      <div class="spacer"></div>
-    </article>
+      <div class="micro-note" id="cameraNote" data-i18n="qr.scanning">Point the camera at the QR code…</div>
+      <div class="micro-note" id="qrStatus"></div>
+    </div>
 
-    <article class="card">
-      <h2><span class="num">2</span><span data-i18n="drop.title">Drop a certificate</span></h2>
-      <p data-i18n="drop.hint">VPMP bundle (.json), certificate (.html) or signed PDF. The embedded attestation is extracted locally.</p>
+    <div class="tab-panel hidden" id="panelFile" role="tabpanel" aria-labelledby="tabFile">
+      <p class="panel-hint" data-i18n="drop.hint">VPMP bundle (.json), certificate (.html) or signed PDF. The embedded attestation is extracted locally.</p>
       <div class="dropzone" id="dropzone" tabindex="0" role="button">
-        <span data-i18n="drop.choose">Choose files</span>
+        <span class="drop-glyph" aria-hidden="true">↓</span>
+        <span class="drop-label" data-i18n="drop.choose">Choose files</span>
+        <span class="drop-sub" data-i18n="drop.samples">Raw request log (.jsonl, optional)</span>
         <input id="fileInput" type="file" multiple accept=".json,.jsonl,.html,.htm,.pdf,application/json,application/pdf,text/html">
       </div>
-      <div class="file-note" id="dropNote"></div>
-      <p data-i18n="drop.samples">Raw request log (.jsonl, optional)</p>
-      <div class="spacer"></div>
-    </article>
+      <div class="micro-note" id="dropNote"></div>
+    </div>
 
-    <article class="card">
-      <h2><span class="num">3</span><span data-i18n="demo.title">One-click demo</span></h2>
-      <p data-i18n="demo.hint">A real bundle signed by the demo issuer, with its raw request log. Then change one byte of signed content.</p>
-      <button class="btn primary" id="loadSample" type="button" data-i18n="demo.load">Load sample certificate</button>
+    <div class="tab-panel hidden" id="panelDemo" role="tabpanel" aria-labelledby="tabDemo">
+      <p class="panel-hint" data-i18n="demo.hint">A real bundle signed by the demo issuer, with its raw request log. Then change one byte of signed content.</p>
+      <div class="btn-row">
+        <button class="btn primary" id="loadSample" type="button" data-i18n="demo.load">Load sample certificate</button>
+      </div>
       <div class="toggle-row">
         <label class="switch">
           <input id="tamperToggle" type="checkbox">
           <span class="slider" aria-hidden="true"></span>
         </label>
-        <label for="tamperToggle" data-i18n="demo.tamper">Simulate tampering (modify 1 byte)</label>
+        <label class="toggle-label" for="tamperToggle" data-i18n="demo.tamper">Simulate tampering (modify 1 byte)</label>
       </div>
-      <div class="file-note" id="demoNote"></div>
-      <div class="spacer"></div>
-    </article>
-
-  </section>
-
-  <section class="inspector" id="inspector" data-open="true" hidden>
-    <header id="inspectorHeader">
-      <h2 data-i18n="inspector.title">Cryptographic proof inspector</h2>
-      <span class="chev" aria-hidden="true">›</span>
-    </header>
-    <div class="inspector-body">
-      <div class="section-label" data-i18n="inspector.pipeline">Verification pipeline</div>
-      <ol class="steps" id="steps"></ol>
-      <div class="section-label" data-i18n="inspector.checks">Checks</div>
-      <div class="check-list" id="checks"></div>
-      <div id="errorsWrap" hidden>
-        <div class="section-label" data-i18n="inspector.errors">Failures</div>
-        <div class="error-list" id="errors"></div>
-      </div>
-      <div id="warningsWrap" hidden>
-        <div class="section-label" data-i18n="inspector.warnings">Warnings</div>
-        <div class="error-list" id="warnings"></div>
-      </div>
-      <div class="pin-row" id="pinRow" hidden></div>
+      <div class="micro-note" id="demoNote"></div>
     </div>
   </section>
 
-  <footer>
-    <p><strong data-i18n="footer.offline">This page makes no network requests.</strong></p>
-    <p><strong data-i18n="footer.honesty">Honesty limits:</strong> <span data-i18n="footer.honestyBody"></span></p>
-    <p><span data-i18n="footer.standards"></span></p>
-    <p class="mono"><span data-i18n="footer.module">Verifier module SHA-256</span>: a3c30f7e42622f990e6efc8ae25ad81c7e6d66260f96f1ec742a92c40a0a975d<br>
-    <span data-i18n="footer.page">Page interface SHA-256</span>: 72c446785f9c80d5f33146084c585a34b969943b41b85a1240d830b1f94efb89</p>
+  <section class="section" id="inspector" hidden>
+    <div class="section-head">
+      <span class="section-num">02</span>
+      <h2 data-i18n="section.pipeline">Proof pipeline</h2>
+      <span class="rule" aria-hidden="true"></span>
+    </div>
+
+    <div class="dossier">
+      <ol class="rail" id="steps"></ol>
+
+      <aside class="facts">
+        <div class="facts-empty" id="factsEmpty" data-i18n="facts.empty">No verified certificate yet.</div>
+        <div id="factsBody" hidden>
+          <dl class="fact-table" id="factTable"></dl>
+          <div class="hist-wrap" id="histWrap" hidden>
+            <div class="micro-label" data-i18n="facts.latency">Committed latency distribution</div>
+            <div class="hist" id="hist"></div>
+            <div class="hist-axis" id="histAxis"></div>
+            <p class="micro-note" data-i18n="facts.histogramHint">Merged from the workers' signed histograms; the markers are the published p50/p95/p99.</p>
+          </div>
+          <button class="btn ghost" id="downloadVerdict" type="button" data-i18n="facts.download">Download verdict JSON</button>
+        </div>
+      </aside>
+    </div>
+
+    <div class="section-head sub">
+      <span class="section-num">03</span>
+      <h2 data-i18n="section.ledger">Check ledger</h2>
+      <span class="rule" aria-hidden="true"></span>
+      <span class="ledger-summary" id="ledgerSummary"></span>
+    </div>
+    <div class="check-list" id="checks"></div>
+
+    <div id="errorsWrap" hidden>
+      <div class="micro-label" data-i18n="inspector.errors">Failures</div>
+      <div class="error-list" id="errors"></div>
+    </div>
+    <div id="warningsWrap" hidden>
+      <div class="micro-label" data-i18n="inspector.warnings">Warnings</div>
+      <div class="error-list" id="warnings"></div>
+    </div>
+    <div class="pin-row" id="pinRow" hidden></div>
+  </section>
+
+  <footer class="colophon">
+    <div class="colophon-grid">
+      <div>
+        <div class="micro-label" data-i18n="footer.about">About this page</div>
+        <p data-i18n="footer.offline">This page makes no network requests. Verification uses the browser's own SHA-256 and Ed25519 via Web Crypto.</p>
+      </div>
+      <div>
+        <div class="micro-label" data-i18n="footer.honesty">Honesty limits</div>
+        <p data-i18n="footer.honestyBody"></p>
+      </div>
+      <div>
+        <div class="micro-label" data-i18n="footer.standards">Standards</div>
+        <p>RFC 6962 · RFC 8032 · RFC 8785-style canonical JSON</p>
+      </div>
+    </div>
+    <div class="colophon-hashes">
+      <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>a3c30f7e42622f990e6efc8ae25ad81c7e6d66260f96f1ec742a92c40a0a975d</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>fcbb0d1975975acbdf22fec5e3a7d10e32daf026de68082ca1936cac62a2829d</code></span>
+    </div>
   </footer>
 
 </div>
@@ -12591,6 +12714,52 @@ function matchJsonEnd(s, start) {
 }
 
 /* ------------------------------------------------------------------------- */
+/* display data that is re-derived from the signed bundle                      */
+/* ------------------------------------------------------------------------- */
+
+// digestOf recomputes the canonical bundle digest from the text. The verifier
+// reports the digest it checked; this helper lets the demo show the *original*
+// digest next to the tampered one, so the failure is visible and not asserted.
+export function digestOf(bundleText) {
+  try {
+    return bundleDigestHex(parseJSONStrict(String(bundleText)));
+  } catch {
+    return '';
+  }
+}
+
+// latencyHistogram merges the workers' committed latency histograms into one
+// ascending list of {upperNs, count}. Both values are BigInt: the histogram is
+// part of the signed evidence and must not lose precision in a float.
+export function latencyHistogram(bundleText) {
+  let b;
+  try {
+    b = parseJSONStrict(String(bundleText));
+  } catch {
+    return [];
+  }
+  const merged = new Map();
+  for (const w of Array.isArray(b?.workers) ? b.workers : []) {
+    const hist = w?.aggregate?.hist;
+    if (!hist || typeof hist !== 'object') continue;
+    for (const [k, v] of Object.entries(hist)) {
+      let upper;
+      let count;
+      try {
+        upper = BigInt(k);
+        count = typeof v === 'bigint' ? v : BigInt(v);
+      } catch {
+        continue;
+      }
+      merged.set(upper, (merged.get(upper) || 0n) + count);
+    }
+  }
+  return [...merged.entries()]
+    .sort((a, b2) => (a[0] < b2[0] ? -1 : a[0] > b2[0] ? 1 : 0))
+    .map(([upperNs, count]) => ({ upperNs, count }));
+}
+
+/* ------------------------------------------------------------------------- */
 /* trust registry                                                             */
 /* ------------------------------------------------------------------------- */
 
@@ -12769,9 +12938,11 @@ export function tamperBundle(bundleText) {
 export const STRINGS = {
   en: {
     'app.tagline': 'Sift · Trust Portal',
-    'app.title': 'Cryptographic Trust Verifier',
+    'app.kicker': 'vpmp/v1 · web crypto · zero backend',
+    'app.title': 'Trust, recomputed.',
     'app.lead': 'Verify a Sift certificate completely offline. Every check runs in this page with the Web Crypto API: the signature, the canonical digest and the Merkle commitments are recomputed from the file itself. Nothing is uploaded.',
-    'app.offline': 'zero backend · works offline',
+    'app.offline': 'works offline',
+    'app.standards': 'RFC 6962 · RFC 8032 · canonical JSON',
     'app.theme': 'Toggle theme',
     'app.lang': 'Language',
 
@@ -12805,10 +12976,18 @@ export const STRINGS = {
     'meta.rps': 'Achieved RPS',
     'meta.samples': 'Samples',
     'meta.workers': 'Workers',
+    'meta.verifyTime': 'Verification time',
     'meta.proofs': 'Inclusion proofs',
     'meta.digest': 'Bundle digest',
     'meta.fingerprint': 'Key fingerprint',
     'meta.unpinned': 'Not in trust registry',
+
+    'section.intake': 'Evidence intake',
+    'section.pipeline': 'Proof pipeline',
+    'section.ledger': 'Check ledger',
+    'tabs.scan': 'Scan / link',
+    'tabs.file': 'Certificate file',
+    'tabs.demo': 'Demo',
 
     'qr.title': 'QR / link payload',
     'qr.hint': 'Paste a verification URL or the payload from a printed certificate, or scan it with the camera.',
@@ -12834,6 +13013,25 @@ export const STRINGS = {
     'demo.tamper': 'Simulate tampering (modify 1 byte)',
     'demo.restore': 'Restore original',
     'demo.tamperedNote': 'Tampered byte:',
+
+    'facts.empty': 'No verified certificate yet.',
+    'facts.latency': 'Committed latency distribution',
+    'facts.histogramHint': "Merged from the workers' signed histograms; the markers are the published p50/p95/p99.",
+    'facts.download': 'Download verdict JSON',
+    'facts.key': 'Public key',
+    'facts.profile': 'Load profile',
+    'facts.duration': 'Run duration',
+    'facts.tool': 'Tool',
+    'facts.samples': 'Aggregate samples',
+    'facts.p50': 'p50 latency',
+    'facts.p95': 'p95 latency',
+    'facts.p99': 'p99 latency',
+    'facts.co': 'Coordinated-omission correction',
+    'facts.coYes': 'applied',
+    'facts.coNo': 'not applied',
+    'facts.schedule': 'Schedule accuracy',
+    'facts.dropped': 'Dropped samples',
+    'facts.digestShift': 'Canonical digest changed',
 
     'inspector.title': 'Cryptographic proof inspector',
     'inspector.pipeline': 'Verification pipeline',
@@ -12880,6 +13078,10 @@ export const STRINGS = {
     'checks.proofs': 'Merkle inclusion proofs',
     'checks.worker-aggregate': 'Worker aggregates recompute',
     'checks.aggregate-percentiles': 'Run-wide percentiles recompute',
+    'checks.aggregate-ci': 'Coordinated-omission CI recomputes',
+    'checks.aggregate-count': 'Aggregate sample count',
+    'checks.aggregate-rate': 'Aggregate rate',
+    'checks.aggregate-sum': 'Aggregate latency sum',
     'checks.rate-identity': 'Rate identity holds',
     'checks.integrity': 'Pacing bookkeeping holds',
     'checks.samples-limit': 'Sample count within limit',
@@ -12887,16 +13089,19 @@ export const STRINGS = {
     'footer.offline': 'This page makes no network requests. Verification uses the browser\'s own SHA-256 and Ed25519 via Web Crypto.',
     'footer.honesty': 'Honesty limits:',
     'footer.honestyBody': 'A valid bundle proves the numbers are the measured ones and that nothing changed after signing. It does not prove the system under test is fast, that the load profile matches production, or that the issuer is who it claims to be unless its key is pinned in your trust registry.',
+    'footer.about': 'About this page',
     'footer.module': 'Verifier module SHA-256',
     'footer.page': 'Page interface SHA-256',
-    'footer.standards': 'Standards: RFC 6962 (Merkle), RFC 8032 (Ed25519), RFC 8785-style canonical JSON.',
+    'footer.standards': 'Standards',
   },
 
   uz: {
     'app.tagline': 'Sift · Trust Portal',
-    'app.title': 'Kriptografik Ishonch Tekshiruvchisi',
+    'app.kicker': 'vpmp/v1 · web crypto · server yo\'q',
+    'app.title': 'Ishonch, qayta hisoblangan.',
     'app.lead': 'Sift sertifikatini to\'liq oflayn tekshiring. Har bir tekshiruv shu sahifada Web Crypto API bilan bajariladi: imzo, kanonik digest va Merkle majburiyatlari faylning o\'zidan qayta hisoblanadi. Hech narsa serverga yuborilmaydi.',
-    'app.offline': 'server yo\'q · oflayn ishlaydi',
+    'app.offline': 'oflayn ishlaydi',
+    'app.standards': 'RFC 6962 · RFC 8032 · kanonik JSON',
     'app.theme': 'Mavzuni almashtirish',
     'app.lang': 'Til',
 
@@ -12930,10 +13135,18 @@ export const STRINGS = {
     'meta.rps': 'Erishilgan RPS',
     'meta.samples': 'Namunalar',
     'meta.workers': 'Ishchilar',
+    'meta.verifyTime': 'Tekshiruv vaqti',
     'meta.proofs': 'Qo\'shilish isbotlari',
     'meta.digest': 'Bundle digest',
     'meta.fingerprint': 'Kalit barmoq izi',
     'meta.unpinned': 'Ishonch reyestrida yo\'q',
+
+    'section.intake': 'Dalillarni qabul qilish',
+    'section.pipeline': 'Isbot quvuri',
+    'section.ledger': 'Tekshiruvlar daftari',
+    'tabs.scan': 'Skan / havola',
+    'tabs.file': 'Sertifikat fayli',
+    'tabs.demo': 'Demo',
 
     'qr.title': 'QR / havola payload',
     'qr.hint': 'Tekshirish havolasini yoki chop etilgan sertifikatdagi payloadni joylang, yoki kamera bilan skanerlang.',
@@ -12959,6 +13172,25 @@ export const STRINGS = {
     'demo.tamper': 'Buzg\'unchilikni imitatsiya qilish (1 baytni o\'zgartirish)',
     'demo.restore': 'Asl holatni tiklash',
     'demo.tamperedNote': 'O\'zgartirilgan bayt:',
+
+    'facts.empty': 'Hali tasdiqlangan sertifikat yo\'q.',
+    'facts.latency': 'Majburiyatlangan kechikish taqsimoti',
+    'facts.histogramHint': 'Ishchilarning imzolangan gistogrammalaridan birlashtirilgan; belgilar e\'lon qilingan p50/p95/p99.',
+    'facts.download': 'Verdikt JSON yuklab olish',
+    'facts.key': 'Ochiq kalit',
+    'facts.profile': 'Yuk profili',
+    'facts.duration': 'Yugurish davomiyligi',
+    'facts.tool': 'Vosita',
+    'facts.samples': 'Agregat namunalar',
+    'facts.p50': 'p50 kechikish',
+    'facts.p95': 'p95 kechikish',
+    'facts.p99': 'p99 kechikish',
+    'facts.co': 'Koordinated omission tuzatishi',
+    'facts.coYes': 'qo\'llangan',
+    'facts.coNo': 'qo\'llanmagan',
+    'facts.schedule': 'Jadval aniqligi',
+    'facts.dropped': 'Tashlab ketilgan namunalar',
+    'facts.digestShift': 'Kanonik digest o\'zgardi',
 
     'inspector.title': 'Kriptografik isbot inspektori',
     'inspector.pipeline': 'Tekshiruv quvuri',
@@ -13005,6 +13237,10 @@ export const STRINGS = {
     'checks.proofs': 'Merkle qo\'shilish isbotlari',
     'checks.worker-aggregate': 'Ishchi agregatlari qayta hisoblanadi',
     'checks.aggregate-percentiles': 'Umumiy foizillar qayta hisoblanadi',
+    'checks.aggregate-ci': 'Koordinated omission CI qayta hisoblanadi',
+    'checks.aggregate-count': 'Agregat namunalar soni',
+    'checks.aggregate-rate': 'Agregat tezlik',
+    'checks.aggregate-sum': 'Agregat kechikish yig\'indisi',
     'checks.rate-identity': 'Tezlik ayniyati saqlanadi',
     'checks.integrity': 'Pacing hisobi saqlanadi',
     'checks.samples-limit': 'Namunalar soni limit ichida',
@@ -13012,9 +13248,10 @@ export const STRINGS = {
     'footer.offline': 'Bu sahifa hech qanday tarmoq so\'rovi yubormaydi. Tekshiruv brauzerning o\'z SHA-256 va Ed25519 (Web Crypto) imkoniyatlari bilan bajariladi.',
     'footer.honesty': 'Halollik chegaralari:',
     'footer.honestyBody': 'Haqiqiy bundle raqamlar o\'lchanganligini va imzolangandan keyin hech narsa o\'zgarmaganini isbotlaydi. U tekshirilgan tizim tez ekanini, yuk profili prodakshenga mos kelishini yoki issuer o\'zi da\'vo qilgan shaxs ekanini isbotlamaydi — buning uchun uning kaliti ishonch reyestringizda mahkamlangan bo\'lishi kerak.',
+    'footer.about': 'Bu sahifa haqida',
     'footer.module': 'Tekshiruv moduli SHA-256',
     'footer.page': 'Sahifa interfeysi SHA-256',
-    'footer.standards': 'Standartlar: RFC 6962 (Merkle), RFC 8032 (Ed25519), RFC 8785 uslubidagi kanonik JSON.',
+    'footer.standards': 'Standartlar',
   },
 };
 
@@ -13039,11 +13276,12 @@ const state = {
   sourceName: '',
   result: null,
   originalBundle: null,
-  tampered: false,
+  originalDigest: '',
   sessionPins: [],
   trustStore: { format: 'sift-trust/v1', issuers: [] },
   stream: null,
   scanFrame: 0,
+  lastDurationMs: 0,
 };
 
 /* ------------------------------- helpers -------------------------------- */
@@ -13063,11 +13301,27 @@ function shortKey(v, head = 10, tail = 6) {
 
 function fmtNs(v) {
   const s = String(v ?? '');
+  if (!/^-?\d+$/.test(s)) return s || '—';
+  const n = Number(s);
+  if (!Number.isSafeInteger(n)) return `${s} ns`;
+  const a = Math.abs(n);
+  if (a < 1_000_000) return `${n} ns`;
+  if (a < 1_000_000_000) return `${(n / 1_000_000).toFixed(2)} ms`;
+  return `${(n / 1_000_000_000).toFixed(2)} s`;
+}
+
+function fmtDurationNs(v) {
+  const s = String(v ?? '');
   if (!/^\d+$/.test(s)) return s || '—';
   const n = Number(s);
   if (!Number.isSafeInteger(n)) return `${s} ns`;
-  if (n < 1_000_000) return `${n} ns`;
-  return `${(n / 1_000_000).toFixed(2)} ms`;
+  return `${(n / 1_000_000_000).toFixed(2)} s`;
+}
+
+function fmtPpm(v) {
+  const s = String(v ?? '');
+  if (!/^-?\d+$/.test(s)) return s || '—';
+  return `${(Number(s) / 10_000).toFixed(2)}%`;
 }
 
 function readEmbedded(id) {
@@ -13076,10 +13330,7 @@ function readEmbedded(id) {
 }
 
 function mergedTrust() {
-  return {
-    format: 'sift-trust/v1',
-    issuers: [...state.trustStore.issuers, ...state.sessionPins],
-  };
+  return { format: 'sift-trust/v1', issuers: [...state.trustStore.issuers, ...state.sessionPins] };
 }
 
 function hasKey(lang, key) {
@@ -13091,10 +13342,12 @@ function hasKey(lang, key) {
 function applyI18n() {
   document.documentElement.lang = state.lang;
   for (const node of document.querySelectorAll('[data-i18n]')) {
-    node.textContent = t(state.lang, node.dataset.i18n);
+    const key = node.dataset.i18n;
+    if (hasKey(state.lang, key)) node.textContent = t(state.lang, key);
   }
   for (const node of document.querySelectorAll('[data-i18n-ph]')) {
-    node.placeholder = t(state.lang, node.dataset.i18nPh);
+    const key = node.dataset.i18nPh;
+    if (hasKey(state.lang, key)) node.placeholder = t(state.lang, key);
   }
   for (const b of document.querySelectorAll('[data-lang]')) {
     b.setAttribute('aria-pressed', b.dataset.lang === state.lang ? 'true' : 'false');
@@ -13102,7 +13355,7 @@ function applyI18n() {
   $('themeToggle').title = t(state.lang, 'app.theme');
 }
 
-/* ------------------------------- render --------------------------------- */
+/* -------------------------------- seal ---------------------------------- */
 
 const VERDICT_STATE = {
   verified: 'verified',
@@ -13113,7 +13366,7 @@ const VERDICT_STATE = {
   error: 'error',
 };
 
-const VERDICT_ICON = {
+const SEAL_GLYPH = {
   verified: '✓',
   unpinned: '!',
   invalid: '✕',
@@ -13122,11 +13375,34 @@ const VERDICT_ICON = {
   error: '?',
 };
 
+function sealSvg(kind) {
+  const glyph = SEAL_GLYPH[kind] || '◇';
+  let ticks = '';
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    const r1 = 45.5;
+    const r2 = i % 4 === 0 ? 41 : 43.5;
+    const x1 = (50 + r1 * Math.cos(a)).toFixed(2);
+    const y1 = (50 + r1 * Math.sin(a)).toFixed(2);
+    const x2 = (50 + r2 * Math.cos(a)).toFixed(2);
+    const y2 = (50 + r2 * Math.sin(a)).toFixed(2);
+    ticks += `<line class="seal-tick" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  }
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">
+    <circle class="seal-ring" cx="50" cy="50" r="47"/>
+    ${ticks}
+    <circle class="seal-ring-inner" cx="50" cy="50" r="34"/>
+    <text class="seal-glyph" x="50" y="51" text-anchor="middle">${glyph}</text>
+  </svg>`;
+}
+
+/* ------------------------------- render --------------------------------- */
+
 function render(r) {
   const verdict = $('verdict');
   const kind = r?.kind || '';
   verdict.dataset.state = VERDICT_STATE[kind] || 'idle';
-  $('verdictIcon').textContent = VERDICT_ICON[kind] || '◇';
+  $('verdictSeal').innerHTML = sealSvg(kind);
 
   const badgeKey = kind ? `verdict.${kind}` : 'verdict.awaiting';
   const titleKey = kind ? `verdict.${kind}Title` : 'verdict.awaitingTitle';
@@ -13138,10 +13414,10 @@ function render(r) {
   const reason = $('verdictReason');
   if (r && (kind === 'invalid' || kind === 'error' || kind === 'detached-invalid') && r.reason) {
     reason.textContent = r.reason;
-    reason.classList.remove('hidden');
+    reason.hidden = false;
   } else {
     reason.textContent = '';
-    reason.classList.add('hidden');
+    reason.hidden = true;
   }
 
   renderMeta(r);
@@ -13164,8 +13440,8 @@ function metaEntries(r) {
     out.push([t(state.lang, 'meta.samples'), r.report.samples_absent ? r.report.aggregate.count : r.report.samples_total]);
     out.push([t(state.lang, 'meta.proofs'), String(r.report.proofs_verified || 0)]);
   }
-  if (r.meta?.digest) out.push([t(state.lang, 'meta.digest'), shortKey(r.meta.digest, 14, 10)]);
   if (r.report?.workers_count !== undefined) out.push([t(state.lang, 'meta.workers'), String(r.report.workers_count)]);
+  if (state.lastDurationMs) out.push([t(state.lang, 'meta.verifyTime'), `${state.lastDurationMs.toFixed(1)} ms`]);
   if (r.kind === 'unpinned') out.push([t(state.lang, 'meta.fingerprint'), shortKey(issuer.fingerprint)]);
   return out;
 }
@@ -13174,16 +13450,12 @@ function renderMeta(r) {
   const dl = $('verdictMeta');
   dl.textContent = '';
   const entries = r ? metaEntries(r) : [];
-  if (!entries.length) {
-    dl.classList.add('hidden');
-    return;
-  }
+  if (!entries.length) return;
   for (const [k, v] of entries) {
     const box = el('div');
     box.append(el('dt', null, k), el('dd', null, v || '—'));
     dl.append(box);
   }
-  dl.classList.remove('hidden');
 }
 
 /* ----------------------------- inspector -------------------------------- */
@@ -13191,7 +13463,7 @@ function renderMeta(r) {
 function stepShell(num, titleKey) {
   const li = el('li', 'step');
   const head = el('div', 'step-head');
-  head.append(el('span', 'step-num', String(num)), el('span', 'step-title', t(state.lang, titleKey)));
+  head.append(el('span', 'step-num', String(num).padStart(2, '0')), el('span', 'step-title', t(state.lang, titleKey)));
   li.append(head);
   return { li, head };
 }
@@ -13219,8 +13491,7 @@ function hashLine(value) {
 }
 
 function findCheck(report, name) {
-  const list = report?.checks || [];
-  return list.find((c) => c.name === name) || null;
+  return (report?.checks || []).find((c) => c.name === name) || null;
 }
 
 function renderSteps(r) {
@@ -13230,10 +13501,11 @@ function renderSteps(r) {
   const report = r.report || null;
   const meta = r.meta || {};
 
-  // 1. canonical digest
+  // 01 canonical digest
   {
     const { li, head } = stepShell(1, 'step.digest');
     const digest = report?.bundle_digest || meta.digest || '';
+    li.dataset.status = digest ? 'ok' : 'na';
     head.append(statusChip(digest ? 'ok' : 'na', digest ? t(state.lang, 'inspector.pass') : t(state.lang, 'inspector.na')));
     const body = el('div', 'step-body');
     body.append(el('p', 'step-hint', t(state.lang, 'step.digestHint')), hashLine(digest));
@@ -13241,7 +13513,7 @@ function renderSteps(r) {
     list.append(li);
   }
 
-  // 2. Ed25519 signature
+  // 02 Ed25519 signature
   {
     const { li, head } = stepShell(2, 'step.signature');
     const sigCheck = findCheck(report, 'bundle-signature');
@@ -13254,6 +13526,7 @@ function renderSteps(r) {
       kind = r.kind === 'detached-valid' ? 'ok' : 'bad';
       label = kind === 'ok' ? t(state.lang, 'inspector.pass') : t(state.lang, 'inspector.fail');
     }
+    li.dataset.status = kind;
     head.append(statusChip(kind, label));
     const body = el('div', 'step-body');
     body.append(
@@ -13267,7 +13540,7 @@ function renderSteps(r) {
     list.append(li);
   }
 
-  // 3. Merkle commitment
+  // 03 Merkle commitment
   {
     const { li, head } = stepShell(3, 'step.merkle');
     const proofs = report?.proofs_verified || 0;
@@ -13282,11 +13555,11 @@ function renderSteps(r) {
       kind = 'ok';
       label = t(state.lang, 'inspector.pass');
     }
+    li.dataset.status = kind;
     head.append(statusChip(kind, label));
     const body = el('div', 'step-body');
     body.append(el('p', 'step-hint', t(state.lang, 'step.merkleHint')));
-    if (absent) body.append(el('p', 'step-hint', t(state.lang, 'inspector.noSidecar')));
-    else body.append(el('p', 'step-hint', `${proofs} ${t(state.lang, 'inspector.proofsOk')}`));
+    body.append(el('p', 'step-hint', absent ? t(state.lang, 'inspector.noSidecar') : `${proofs} ${t(state.lang, 'inspector.proofsOk')}`));
 
     const workers = meta.workers || [];
     if (workers.length) {
@@ -13300,12 +13573,7 @@ function renderSteps(r) {
       const tbody = el('tbody');
       for (const w of workers) {
         const tr = el('tr');
-        tr.append(
-          el('td', null, w.id),
-          el('td', null, shortKey(w.root, 12, 8)),
-          el('td', null, w.treeSize),
-          el('td', null, `${w.windowStart}–${w.windowEnd}`),
-        );
+        tr.append(el('td', null, w.id), el('td', null, shortKey(w.root, 12, 8)), el('td', null, w.treeSize), el('td', null, `${w.windowStart}–${w.windowEnd}`));
         tbody.append(tr);
       }
       table.append(thead, tbody);
@@ -13315,13 +13583,13 @@ function renderSteps(r) {
     list.append(li);
   }
 
-  // 4. witness cosignature
+  // 04 witness cosignature
   {
     const { li, head } = stepShell(4, 'step.witness');
-    const hasWitnessField = (meta.witnessFields || []).length > 0;
+    li.dataset.status = 'na';
     head.append(statusChip('na', t(state.lang, 'inspector.na')));
     const body = el('div', 'step-body');
-    body.append(el('p', 'step-hint', hasWitnessField ? t(state.lang, 'step.witnessNA') : t(state.lang, 'step.witnessNA')));
+    body.append(el('p', 'step-hint', t(state.lang, 'step.witnessNA')));
     li.append(body);
     list.append(li);
   }
@@ -13340,16 +13608,21 @@ function renderInspector(r) {
   }
   box.hidden = false;
   renderSteps(r);
+  renderFacts(r);
 
   const checks = $('checks');
   checks.textContent = '';
+  let ok = 0;
+  let bad = 0;
   for (const c of r.report?.checks || []) {
+    if (c.ok) ok++;
+    else bad++;
     const row = el('div', `check ${c.ok ? 'ok' : 'bad'}`);
-    row.append(el('span', 'mark', c.ok ? '✓' : '✗'), el('span', 'name', checkLabel(c.name)));
-    if (c.worker) row.append(el('span', 'name', `[${c.worker}]`));
-    row.append(el('span', 'detail', c.detail));
+    const name = checkLabel(c.name) + (c.worker ? ` [${c.worker}]` : '');
+    row.append(el('span', 'mark', c.ok ? '✓' : '✗'), el('span', 'name', name), el('span', 'detail', c.detail));
     checks.append(row);
   }
+  $('ledgerSummary').textContent = r.report ? `${ok} ${t(state.lang, 'inspector.pass')} · ${bad} ${t(state.lang, 'inspector.fail')}` : '';
 
   const errors = $('errors');
   errors.textContent = '';
@@ -13382,15 +13655,121 @@ function renderInspector(r) {
   }
 }
 
+/* -------------------------------- facts --------------------------------- */
+
+function factRows(r) {
+  const rows = [];
+  const meta = r.meta || {};
+  const issuer = r.issuer || {};
+  if (issuer.fingerprint) rows.push([t(state.lang, 'meta.fingerprint'), issuer.fingerprint]);
+  if (issuer.key) rows.push([t(state.lang, 'facts.key'), issuer.key]);
+  if (meta.createdAt) rows.push([t(state.lang, 'meta.timestamp'), meta.createdAt]);
+  if (meta.target) rows.push([t(state.lang, 'meta.target'), meta.target]);
+  if (meta.profile) rows.push([t(state.lang, 'facts.profile'), meta.profile]);
+  if (meta.durationNs) rows.push([t(state.lang, 'facts.duration'), fmtDurationNs(meta.durationNs)]);
+  if (meta.tool) rows.push([t(state.lang, 'facts.tool'), meta.tool]);
+  if (r.report?.workers_count !== undefined) rows.push([t(state.lang, 'meta.workers'), String(r.report.workers_count)]);
+  if (r.report?.aggregate) {
+    const a = r.report.aggregate;
+    rows.push([t(state.lang, 'facts.samples'), r.report.samples_absent ? a.count : String(r.report.samples_total)]);
+    rows.push([t(state.lang, 'facts.p50'), fmtNs(a.p50_ns)]);
+    rows.push([t(state.lang, 'facts.p95'), fmtNs(a.p95_ns)]);
+    rows.push([t(state.lang, 'facts.p99'), fmtNs(a.p99_ns)]);
+    if (!r.report.samples_absent) rows.push([t(state.lang, 'meta.proofs'), String(r.report.proofs_verified || 0)]);
+    rows.push([t(state.lang, 'facts.co'), r.report.co_corrected ? t(state.lang, 'facts.coYes') : t(state.lang, 'facts.coNo')]);
+  }
+  if (meta.integrity) {
+    if (meta.integrity.scheduleAccuracyPpm) rows.push([t(state.lang, 'facts.schedule'), fmtPpm(meta.integrity.scheduleAccuracyPpm)]);
+    if (meta.integrity.droppedSamples !== '') rows.push([t(state.lang, 'facts.dropped'), meta.integrity.droppedSamples]);
+  }
+  if (state.lastDurationMs) rows.push([t(state.lang, 'meta.verifyTime'), `${state.lastDurationMs.toFixed(1)} ms`]);
+
+  // The tamper demo: show both real digests, not just the failure.
+  if (r.kind === 'invalid' && state.originalBundle && state.originalBundle !== state.bundleText) {
+    const before = state.originalDigest || digestOf(state.originalBundle);
+    const after = r.report?.bundle_digest || '';
+    if (before && after && before !== after) {
+      rows.push([t(state.lang, 'facts.digestShift'), `${shortKey(before, 12, 8)} → ${shortKey(after, 12, 8)}`]);
+    }
+  }
+  return rows;
+}
+
+function renderFacts(r) {
+  const empty = $('factsEmpty');
+  const body = $('factsBody');
+  if (!r || (!r.meta && !r.report)) {
+    empty.hidden = false;
+    body.hidden = true;
+    return;
+  }
+  empty.hidden = true;
+  body.hidden = false;
+
+  const table = $('factTable');
+  table.textContent = '';
+  for (const [k, v] of factRows(r)) {
+    const row = el('div');
+    row.append(el('dt', null, k), el('dd', null, v || '—'));
+    table.append(row);
+  }
+  renderHistogram(r);
+}
+
+function renderHistogram(r) {
+  const wrap = $('histWrap');
+  const agg = r.meta?.aggregate || {};
+  const buckets = r.meta ? latencyHistogram(state.bundleText) : [];
+  if (!buckets.length || !agg.p99) {
+    wrap.hidden = true;
+    return;
+  }
+  wrap.hidden = false;
+  const hist = $('hist');
+  hist.textContent = '';
+
+  let maxCount = 0n;
+  for (const b of buckets) if (b.count > maxCount) maxCount = b.count;
+  const maxUpper = buckets[buckets.length - 1].upperNs;
+
+  for (const b of buckets) {
+    const bar = el('div', 'bar');
+    const pct = maxCount > 0n ? Number((b.count * 100n) / maxCount) : 0;
+    bar.style.height = `${Math.max(2, pct)}%`;
+    bar.title = `≤ ${fmtNs(b.upperNs.toString())} · ${b.count}`;
+    hist.append(bar);
+  }
+
+  const marks = [
+    ['p50', agg.p50],
+    ['p95', agg.p95],
+    ['p99', agg.p99],
+  ];
+  for (const [name, value] of marks) {
+    if (!value || maxUpper === 0n) continue;
+    const pct = Number((BigInt(value) * 100n) / maxUpper);
+    const marker = el('span', 'marker');
+    marker.style.left = `${Math.min(97, Math.max(0, pct))}%`;
+    marker.append(el('span', null, name));
+    hist.append(marker);
+  }
+
+  const axis = $('histAxis');
+  axis.textContent = '';
+  axis.append(el('span', null, '0'), el('span', null, fmtNs(maxUpper.toString())));
+}
+
 /* ------------------------------ verifying -------------------------------- */
 
 async function verifyNow() {
   if (!state.bundleText) return;
+  const started = performance.now();
   state.result = await evaluate({
     bundleText: state.bundleText,
     samplesText: state.samplesText,
     trustStore: mergedTrust(),
   });
+  state.lastDurationMs = performance.now() - started;
   render(state.result);
 }
 
@@ -13409,7 +13788,7 @@ async function handlePayload(text) {
   state.bundleText = parsed.bundleText;
   state.samplesText = parsed.samplesText;
   state.originalBundle = parsed.bundleText;
-  state.tampered = false;
+  state.originalDigest = digestOf(parsed.bundleText);
   $('tamperToggle').checked = false;
   $('demoNote').textContent = '';
   await verifyNow();
@@ -13453,8 +13832,8 @@ async function handleFiles(fileList) {
   if (foundBundle) {
     state.bundleText = foundBundle;
     state.originalBundle = foundBundle;
+    state.originalDigest = digestOf(foundBundle);
     state.samplesText = foundSamples;
-    state.tampered = false;
     $('tamperToggle').checked = false;
     $('demoNote').textContent = '';
     state.sourceName = files.map((f) => f.name).join(', ');
@@ -13479,6 +13858,7 @@ function stopCamera() {
     state.stream = null;
   }
   $('cameraWrap').classList.remove('on');
+  $('qrStop').classList.add('hidden');
   $('camera').srcObject = null;
 }
 
@@ -13494,6 +13874,7 @@ async function startCamera() {
     video.srcObject = stream;
     await video.play();
     $('cameraWrap').classList.add('on');
+    $('qrStop').classList.remove('hidden');
 
     let detector = null;
     if ('BarcodeDetector' in window) {
@@ -13544,8 +13925,45 @@ async function startCamera() {
   } catch (e) {
     stopCamera();
     $('cameraNote').textContent = `${t(state.lang, 'qr.cameraError')}: ${e?.message || e}`;
-    $('cameraWrap').classList.add('on');
   }
+}
+
+/* --------------------------------- tabs --------------------------------- */
+
+const TABS = { scan: 'Scan', file: 'File', demo: 'Demo' };
+
+function selectTab(name) {
+  for (const [key, suffix] of Object.entries(TABS)) {
+    $(`tab${suffix}`).setAttribute('aria-selected', key === name ? 'true' : 'false');
+    $(`panel${suffix}`).classList.toggle('hidden', key !== name);
+  }
+}
+
+/* -------------------------------- export -------------------------------- */
+
+function downloadVerdict() {
+  const r = state.result;
+  if (!r) return;
+  const payload = {
+    format: 'sift-trust-portal-verdict/v1',
+    generated_at: new Date().toISOString(),
+    kind: r.kind,
+    pinned: !!r.pinned,
+    issuer: r.issuer || null,
+    meta: r.meta || null,
+    reason: r.reason || '',
+    report: r.report || null,
+  };
+  const text = JSON.stringify(payload, (k, v) => (typeof v === 'bigint' ? v.toString() : v), 2);
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `sift-verdict-${(r.report?.bundle_digest || 'detached').slice(0, 12)}.json`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /* --------------------------------- theme -------------------------------- */
@@ -13601,6 +14019,10 @@ function init() {
     applyTheme(effective === 'dark' ? 'light' : 'dark');
   });
 
+  for (const tab of document.querySelectorAll('[data-tab]')) {
+    tab.addEventListener('click', () => selectTab(tab.dataset.tab));
+  }
+
   $('qrVerify').addEventListener('click', () => {
     const value = $('qrInput').value.trim();
     if (value) handlePayload(value);
@@ -13643,7 +14065,7 @@ function init() {
     state.bundleText = readEmbedded('sample-bundle').trim();
     state.samplesText = readEmbedded('sample-samples').trim() || null;
     state.originalBundle = state.bundleText;
-    state.tampered = false;
+    state.originalDigest = digestOf(state.bundleText);
     $('tamperToggle').checked = false;
     $('demoNote').textContent = '';
     await verifyNow();
@@ -13662,10 +14084,7 @@ function init() {
     await verifyNow();
   });
 
-  $('inspectorHeader').addEventListener('click', () => {
-    const box = $('inspector');
-    box.dataset.open = box.dataset.open === 'true' ? 'false' : 'true';
-  });
+  $('downloadVerdict').addEventListener('click', downloadVerdict);
 
   $('inspector').addEventListener('click', async (e) => {
     const btn = e.target.closest('.copy-btn');
