@@ -786,7 +786,7 @@ body {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>138918da20fa87b4ea51728c3d49d436e9e782d7c34214ab770d260dffa6f91e</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>78aa4cda96df98ad984354ae9f61083dfbcd8abe539788ec0a66fdcee497345f</code></span>
     </div>
   </footer>
 
@@ -14103,7 +14103,7 @@ export function revocationMatches(s, kind, id, artifactBytes) {
 // outside the signed payload) and decides whether it is a valid revocation of
 // THIS certificate by the issuer that signed it. An invalid or mismatched
 // statement never revokes anything: it is reported, not obeyed.
-export async function checkAttachedRevocation(cert) {
+export async function checkAttachedRevocation(cert, { logKey = null, witnessKey = null, requirePinned = false } = {}) {
   const proof = cert?.revocation;
   const out = { present: !!proof, revoked: false, logged: false, reason: '', revokedAt: '', checks: [] };
   if (!proof) return out;
@@ -14159,7 +14159,9 @@ export async function checkAttachedRevocation(cert) {
   if (proof.bundle) {
     try {
       const bundle = parseTranslogBundle(proof.bundle);
-      const res = await verifyTranslogBundle(bundle, utf8(marshalRevocationStatement(s)));
+      const res = requirePinned
+        ? await verifyTranslogBundlePinned(bundle, utf8(marshalRevocationStatement(s)), logKey, witnessKey)
+        : await verifyTranslogBundle(bundle, utf8(marshalRevocationStatement(s)), { logKey, witnessKey });
       out.bundle = res;
       if (!res.ok) throw new Error(res.error);
       if (bundle.anchor.kind !== 'revocation' || bundle.anchor.id !== s.artifactId) {
@@ -14995,14 +14997,17 @@ export async function pinTrust(store, chain) {
 // attached, that the bundle proves the statement is logged. It mirrors
 // issuer.Proof.Verify: the artifact is the statement's canonical JSON, and the
 // anchor must be an issuer anchor. logKey/witnessKey may be null to trust the
-// bundle's own keys (integrity only).
-export async function verifyIssuerProof(proof, { logKey = null, witnessKey = null } = {}) {
+// bundle's own keys (integrity only); with requirePinned both identities must
+// be supplied, so the proof cannot rely on trust-on-first-use.
+export async function verifyIssuerProof(proof, { logKey = null, witnessKey = null, requirePinned = false } = {}) {
   const st = parseIssuerStatement(proof?.statement ?? proof);
   await validateIssuerStatement(st);
   const out = { statement: st, logged: false, bundle: null, checks: [] };
   if (proof?.bundle) {
     const bundle = parseTranslogBundle(proof.bundle);
-    const res = await verifyTranslogBundle(bundle, utf8(marshalIssuerStatement(st)), { logKey, witnessKey });
+    const res = requirePinned
+      ? await verifyTranslogBundlePinned(bundle, utf8(marshalIssuerStatement(st)), logKey, witnessKey)
+      : await verifyTranslogBundle(bundle, utf8(marshalIssuerStatement(st)), { logKey, witnessKey });
     out.bundle = res;
     if (!res.ok) throw new Error(`issuer: inclusion proof: ${res.error}`);
     if (bundle.anchor.kind !== 'issuer') throw new Error('issuer: inclusion proof is not an issuer anchor');
