@@ -786,7 +786,7 @@ body {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>1b0fdd530be8c368bec32b85795dd9a9350df5722c5b848d01be275d419f09d2</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>ade04a6284976f416c24ffb38a3ca3aab84852dfffe0998092707b4ebfde61cf</code></span>
     </div>
   </footer>
 
@@ -17093,6 +17093,10 @@ async function handlePayload(text) {
   }
   try {
     const v = JSON.parse(text);
+    if (looksLikeCertificate(v)) {
+      await handleCertificate(v);
+      return;
+    }
     if (looksLikeIssuerChain(v) || looksLikeIssuerProof(v)) {
       await handleIssuerChain(v);
       return;
