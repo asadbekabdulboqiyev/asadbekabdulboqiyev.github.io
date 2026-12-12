@@ -794,7 +794,7 @@ body {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>56da4f870bdff25b59f454b496559493b8a55058f3928b73fc4f564f27205283</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>a71698f07202b74031077b573ef3c7230c0f21f8c3046df26689b8f48ad64063</code></span>
     </div>
   </footer>
 
@@ -15317,6 +15317,10 @@ export const STRINGS = {
     'issuer.unpinned': 'VALID CHAIN',
     'issuer.unpinnedTitle': 'UNPINNED ISSUER CHAIN',
     'issuer.unpinnedSub': 'The chain is internally consistent, but nothing pins its first statement to an identity you chose. Self-consistency is not identity.',
+    'issuer.incomplete': 'INCOMPLETE CHAIN',
+    'issuer.incompleteTitle': 'HISTORY NOT VERIFIED',
+    'issuer.incompleteSub': 'This statement is valid, but it is not the first one: without the earlier statements its chain cannot be verified. Nothing can be pinned from it.',
+    'issuer.incompletePin': 'Pinning needs the full chain, starting at statement 0.',
     'issuer.invalid': 'INVALID CHAIN',
     'issuer.invalidTitle': 'CHAIN REJECTED',
     'issuer.invalidSub': 'The statement chain breaks an append-only rule or a signature does not verify.',
@@ -15639,6 +15643,10 @@ export const STRINGS = {
     'issuer.unpinned': 'HAQIQIY ZANJIR',
     'issuer.unpinnedTitle': 'MAHKAMLANMAGAN ISSUER ZANJIRI',
     'issuer.unpinnedSub': 'Zanjir ichki izchil, lekin uning birinchi statement\'ini siz tanlagan shaxsga bog\'laydigan pin yo\'q. O\'z-o\'ziga moslik — shaxs emas.',
+    'issuer.incomplete': 'TO\'LIQ EMAS ZANJIR',
+    'issuer.incompleteTitle': 'TARIX TEKSHIRILMADI',
+    'issuer.incompleteSub': 'Statement haqiqiy, lekin birinchi emas: oldingi statement\'larsiz zanjirni tekshirib bo\'lmaydi. Undan hech narsa mahkamlab bo\'lmaydi.',
+    'issuer.incompletePin': 'Mahkamlash uchun 0-statement\'dan boshlangan to\'liq zanjir kerak.',
     'issuer.invalid': 'HAQIQIY EMAS',
     'issuer.invalidTitle': 'ZANJIR RAD ETILDI',
     'issuer.invalidSub': 'Zanjir append-only qoidasini buzdi yoki imzo tekshirilmadi.',
@@ -16690,7 +16698,8 @@ async function handleIssuerChain(value) {
     if (!translog.ok) result.valid = false;
   }
 
-  state.issuer = { chain, result, translog, proof: looksLikeIssuerProof(value) ? value : null, decision: pinDecision(allTrust(), chain) };
+  const incomplete = chain.length === 1 && chain[0].sequence > 0n;
+  state.issuer = { chain, result, translog, incomplete, proof: looksLikeIssuerProof(value) ? value : null, decision: pinDecision(allTrust(), chain) };
   state.mode = 'issuer';
   if (!state.issuerAt && chain.length) state.issuerAt = chain[chain.length - 1].issuedAt;
   renderIssuerChain();
@@ -16699,13 +16708,14 @@ async function handleIssuerChain(value) {
 function renderIssuerChain() {
   const s = state.issuer;
   if (!s) return;
-  const { chain, result, decision } = s;
+  const { chain, result, decision, incomplete } = s;
   const head = chain[chain.length - 1];
-  const stateName = result.valid ? (decision.pinned ? 'verified' : 'unpinned') : 'invalid';
+  const stateName = result.valid ? (incomplete ? 'incomplete' : decision.pinned ? 'verified' : 'unpinned') : 'invalid';
+  const sealState = stateName === 'incomplete' ? 'unpinned' : stateName;
 
   const verdict = $('verdict');
-  verdict.dataset.state = stateName;
-  $('verdictSeal').innerHTML = sealSvg(stateName);
+  verdict.dataset.state = sealState;
+  $('verdictSeal').innerHTML = sealSvg(sealState);
   $('verdictBadge').textContent = t(state.lang, `issuer.${stateName}`);
   $('verdictTitle').textContent = t(state.lang, `issuer.${stateName}Title`);
   $('verdictSub').textContent = t(state.lang, `issuer.${stateName}Sub`);
@@ -16867,9 +16877,14 @@ function renderIssuerChecks({ result }) {
   $('warningsWrap').hidden = true;
 }
 
-function renderIssuerPinRow({ chain, decision }) {
+function renderIssuerPinRow({ decision, incomplete }) {
   const pinRow = $('pinRow');
   pinRow.textContent = '';
+  if (incomplete) {
+    pinRow.append(el('span', 'pin-note', t(state.lang, 'issuer.incompletePin')));
+    pinRow.hidden = false;
+    return;
+  }
   if (!decision.pinned) {
     const btn = el('button', 'btn', t(state.lang, 'issuer.pinSession'));
     btn.type = 'button';
