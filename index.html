@@ -786,7 +786,7 @@ body {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>f60c6cf0147caa4bd907770c67b3230085469edb9cf8713a15fc9410c6fbb38f</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>3414c14b7c7be616da4e286ed5cb88afcc1d1249dddafd008d9dc48c61c02168</code></span>
     </div>
   </footer>
 
@@ -13197,7 +13197,7 @@ export function normalizeTrustStore(store) {
       // Statement-derived fields are kept: dropping them would silently turn a
       // pinned key into an eternal hand pin.
       for (const f of extra) if (typeof e[f] === 'string' && e[f]) out[f] = e[f];
-      if (e.sequence !== undefined && e.sequence !== null) out.sequence = Number(e.sequence);
+      if (e.sequence !== undefined && e.sequence !== null && Number.isSafeInteger(Number(e.sequence))) out.sequence = Number(e.sequence);
       return out;
     });
 }
@@ -14297,10 +14297,10 @@ export function parseTranslogBundle(v) {
       sha256: String(v.anchor?.sha256 || ''),
       time: String(v.anchor?.time || ''),
     },
-    leafIndex: Number(v.leaf_index ?? 0),
+    leafIndex: intField(v.leaf_index ?? 0, 'leaf_index'),
     auditPath: Array.isArray(v.audit_path) ? v.audit_path.map(String) : [],
     treeHead: {
-      treeSize: Number(th.tree_size ?? 0),
+      treeSize: intField(th.tree_size ?? 0, 'tree_size'),
       rootHash: String(th.root_hash || ''),
       timestamp: String(th.timestamp || ''),
       publicKey: String(th.public_key || ''),
@@ -14308,18 +14308,15 @@ export function parseTranslogBundle(v) {
     },
     witness: null,
   };
-  if (!Number.isSafeInteger(b.leafIndex)) throw new Error('translog: leaf_index is not an integer');
-  if (!Number.isSafeInteger(b.treeHead.treeSize)) throw new Error('translog: tree_size is not an integer');
   const w = v.witness_cosignature;
   if (w && typeof w === 'object') {
     b.witness = {
-      treeSize: Number(w.tree_size ?? 0),
+      treeSize: intField(w.tree_size ?? 0, 'witness tree_size'),
       rootHash: String(w.root_hash || ''),
       timestamp: String(w.timestamp || ''),
       witnessKey: String(w.witness_key || ''),
       signature: String(w.signature || ''),
     };
-    if (!Number.isSafeInteger(b.witness.treeSize)) throw new Error('translog: witness tree_size is not an integer');
   }
   return b;
 }
@@ -14329,12 +14326,23 @@ function tlDecodeHash(hex) {
   return hexToBytes(hex.toLowerCase());
 }
 
+// intField accepts only what Go's json.Unmarshal into an int64 accepts from a
+// JSON document: an integral number. A string or boolean is refused rather
+// than coerced, so two verifiers cannot read one document differently.
+function intField(v, what) {
+  if (typeof v === 'bigint') return Number(v);
+  if (typeof v === 'number' && Number.isSafeInteger(v)) return v;
+  throw new Error(`translog: ${what} is not an integer`);
+}
+
 // verifyTreeHead checks the head's signature against the key it carries, and
 // against a pinned key when one is supplied (exact equality, like Go).
 export async function verifyTreeHead(h, pinnedKey = null) {
   if (!TL_HEX_KEY.test(h.publicKey) || !TL_HEX_SIG.test(h.signature)) return false;
+  const keyBytes = hexToBytes(h.publicKey);
+  if (bytesToHex(keyBytes) !== h.publicKey) return false; // Go's hex(pub) == PublicKey
   if (pinnedKey !== null && h.publicKey.toLowerCase() !== String(pinnedKey).toLowerCase()) return false;
-  const key = await crypto.subtle.importKey('raw', hexToBytes(h.publicKey.toLowerCase()), { name: 'Ed25519' }, false, ['verify']);
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'Ed25519' }, false, ['verify']);
   return crypto.subtle.verify('Ed25519', key, hexToBytes(h.signature.toLowerCase()), treeHeadSignedBytes(h));
 }
 
@@ -14342,8 +14350,10 @@ export async function verifyTreeHead(h, pinnedKey = null) {
 // against a pinned witness key when one is supplied.
 export async function verifyCosignature(c, pinnedKey = null) {
   if (!TL_HEX_KEY.test(c.witnessKey) || !TL_HEX_SIG.test(c.signature)) return false;
+  const keyBytes = hexToBytes(c.witnessKey);
+  if (bytesToHex(keyBytes) !== c.witnessKey) return false; // Go's hex(pub) == WitnessKey
   if (pinnedKey !== null && c.witnessKey.toLowerCase() !== String(pinnedKey).toLowerCase()) return false;
-  const key = await crypto.subtle.importKey('raw', hexToBytes(c.witnessKey.toLowerCase()), { name: 'Ed25519' }, false, ['verify']);
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'Ed25519' }, false, ['verify']);
   return crypto.subtle.verify('Ed25519', key, hexToBytes(c.signature.toLowerCase()), cosignatureSignedBytes(c));
 }
 
@@ -14675,7 +14685,9 @@ export const TRUST_STORE_FORMAT = 'sift-trust/v1';
 // separators a human copies from a certificate (spaces and colons), exactly
 // like attest.normalizeHexKey. It returns null for anything malformed.
 export function normalizeIssuerKey(v) {
-  const key = String(v ?? '').toLowerCase().replace(/[\s:]/g, '');
+  // Exactly like attest.normalizeHexKey: trim, lowercase, then drop spaces and
+  // colons. Other whitespace is not silently forgiven.
+  const key = String(v ?? '').trim().toLowerCase().replace(/ /g, '').replace(/:/g, '');
   return /^[0-9a-f]{64}$/.test(key) ? key : null;
 }
 
@@ -14688,6 +14700,17 @@ export function trustEntries(store) {
   for (const e of list) {
     const key = normalizeIssuerKey(e?.key);
     if (!key) continue;
+    // A malformed sequence must never be read as sequence 0: it is marked so
+    // PinTrust refuses it as a fork instead of accepting an old statement.
+    let sequence = null;
+    let sequenceBad = false;
+    if (e.sequence !== undefined && e.sequence !== null) {
+      try {
+        sequence = BigInt(e.sequence);
+      } catch {
+        sequenceBad = true;
+      }
+    }
     out.push({
       key,
       label: String(e.label || ''),
@@ -14697,7 +14720,8 @@ export function trustEntries(store) {
       notBefore: String(e.not_before || ''),
       notAfter: String(e.not_after || ''),
       lineage: String(e.lineage || ''),
-      sequence: e.sequence === undefined || e.sequence === null ? null : BigInt(e.sequence),
+      sequence,
+      sequenceBad,
       statement: String(e.statement || ''),
     });
   }
@@ -14839,28 +14863,32 @@ export function earlierTime(a, b) {
 // entries with the head statement's keys, and stamps a superseded key's
 // effective NotAfter with the retirement time. It returns a new store so the
 // UI can decide where the pin lives (session or device).
-export function pinTrust(store, chain) {
+export async function pinTrust(store, chain) {
   if (!store || typeof store !== 'object') throw new Error('issuer: a trust store is required');
-  return verifyIssuerChain(chain).then(() => {
-    const head = chain[chain.length - 1];
-    const lineage = statementDigest(chain[0]);
-    const entries = trustEntries(store);
+  await verifyIssuerChain(chain);
+  const head = chain[chain.length - 1];
+  const lineage = statementDigest(chain[0]);
+  const entries = trustEntries(store);
 
-    for (const e of entries) {
-      if (e.lineage !== lineage || !e.statement) continue;
-      if (e.sequence !== null && e.sequence > head.sequence) {
-        throw new Error(`issuer: statement ${head.sequence} is older than the pinned statement ${e.sequence} (rollback refused)`);
-      }
-      // sequence 0 is omitted on the wire (Go's omitempty), so an absent
-      // sequence means statement 0; the digest check still refuses a fork.
-      const seq = e.sequence === null ? 0 : Number(e.sequence);
-      if (seq < 0 || seq >= chain.length || statementDigest(chain[seq]) !== e.statement) {
-        throw new Error(`issuer: statement ${head.sequence} does not extend the pinned statement ${e.sequence} (fork refused)`);
-      }
+  for (const e of entries) {
+    if (e.lineage !== lineage || !e.statement) continue;
+    if (e.sequenceBad) throw new Error(`issuer: the pinned entry for ${e.key.slice(0, 8)}… has a malformed sequence (fork refused)`);
+    if (e.sequence !== null && e.sequence > head.sequence) {
+      throw new Error(`issuer: statement ${head.sequence} is older than the pinned statement ${e.sequence} (rollback refused)`);
     }
+    // sequence 0 is omitted on the wire (Go's omitempty), so an absent
+    // sequence means statement 0; the digest check still refuses a fork.
+    const seq = e.sequence === null ? 0 : Number(e.sequence);
+    if (seq < 0 || seq >= chain.length || statementDigest(chain[seq]) !== e.statement) {
+      throw new Error(`issuer: statement ${head.sequence} does not extend the pinned statement ${e.sequence} (fork refused)`);
+    }
+  }
 
-    const kept = entries.filter((e) => e.lineage !== lineage);
-    const removed = entries.length - kept.length;
+  // The store is a map keyed by key: a head entry replaces a hand pin for the
+  // same key, exactly like Go's Put. Removed counts lineage entries only,
+  // like Go's RemoveIf.
+  const removed = entries.filter((e) => e.lineage === lineage).length;
+  const kept = entries.filter((e) => e.lineage !== lineage && !head.keys.some((k) => k.key === e.key));
     const added = [];
     for (const k of head.keys) {
       const e = {
@@ -14880,8 +14908,7 @@ export function pinTrust(store, chain) {
       if (prev) e.addedAt = prev.addedAt;
       added.push(e);
     }
-    return { store: trustStoreDocument([...kept, ...added]), result: { issuer: head.issuer, sequence: head.sequence, added: added.length, removed } };
-  });
+  return { store: trustStoreDocument([...kept, ...added]), result: { issuer: head.issuer, sequence: head.sequence, added: added.length, removed } };
 }
 
 /* ----------------------- proof verification (logged) --------------------- */
