@@ -8,6 +8,7 @@
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
 <meta name="color-scheme" content="light dark">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
 /* styles.css — the trust portal's whole visual system.
    No web fonts and no external assets: the page must render identically with
@@ -823,7 +824,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>2762c16b7592aca3bfbdf59420708eccbb6f9ba54881ca9b4c03c380cff560eb</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>02d7f929db87dd80678581aee22d0d3f35adba00db9e465ca4fe6e3327576933</code></span>
     </div>
   </footer>
 
@@ -18492,6 +18493,13 @@ window.addEventListener('unhandledrejection', (event) => {
 });
 
 init();
+
+// Register the offline worker at the published https location only. file://
+// and local test servers have no service-worker support (or no sw.js), and the
+// page must work identically without one: verification never needs it.
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 </script>
 </body>
 </html>
