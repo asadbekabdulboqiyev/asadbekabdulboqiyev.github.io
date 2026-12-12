@@ -561,6 +561,24 @@ body {
   .batch-row.head span:nth-child(n + 3) { display: none; }
   .diff-row { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* Issuer & key inspector, and the transparency-log proof view. */
+.inspector-card { margin-top: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); }
+.inspector-card > summary { cursor: pointer; padding: 10px 12px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.inspector-card > summary:hover { color: var(--ink); }
+.inspector-card > div { padding: 0 12px 6px; }
+.inspector-card .fact-table { margin-bottom: 8px; }
+.translog-card { margin-top: 18px; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; background: var(--panel); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.card-head .micro-label { margin: 0; }
+.merkle-path { list-style: none; margin: 8px 0 0; padding: 0; font-family: var(--mono); font-size: 11px; }
+.merkle-path li { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
+.merkle-path li:last-child { border-bottom: 0; }
+.merkle-pos { color: var(--muted); min-width: 62px; }
+.merkle-hash { color: var(--ink-2); }
+.merkle-arrow { color: var(--accent); }
+.at-input { width: 100%; box-sizing: border-box; margin: 4px 0 10px; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); color: var(--ink); font-family: var(--mono); font-size: 11.5px; }
+.at-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 </style>
 </head>
 <body>
@@ -706,6 +724,11 @@ body {
             <button class="btn ghost" id="shareLink" type="button" data-i18n="facts.share">Copy proof link</button>
           </div>
           <div class="micro-note" id="shareNote"></div>
+          <details class="inspector-card" id="issuerCard" hidden>
+            <summary data-i18n="issuer.inspectorTitle">Issuer &amp; key inspector</summary>
+            <div id="issuerCardBody"></div>
+          </details>
+          <div class="translog-card" id="translogCard" hidden></div>
         </div>
       </aside>
     </div>
@@ -763,7 +786,7 @@ body {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>197da90d2598b1be8e2e138e67eaa43670ff81e18a5ffcee1e24f264f9d09592</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>f60c6cf0147caa4bd907770c67b3230085469edb9cf8713a15fc9410c6fbb38f</code></span>
     </div>
   </footer>
 
@@ -13166,9 +13189,17 @@ export function latencyHistogram(bundleText) {
 export function normalizeTrustStore(store) {
   if (!store || typeof store !== 'object') return [];
   const list = Array.isArray(store.issuers) ? store.issuers : [];
+  const extra = ['issuer', 'status', 'not_before', 'not_after', 'lineage', 'statement'];
   return list
     .filter((e) => e && typeof e.key === 'string' && /^[0-9a-f]{64}$/i.test(e.key.trim()))
-    .map((e) => ({ key: e.key.trim().toLowerCase(), label: String(e.label || ''), added_at: String(e.added_at || '') }));
+    .map((e) => {
+      const out = { key: e.key.trim().toLowerCase(), label: String(e.label || ''), added_at: String(e.added_at || '') };
+      // Statement-derived fields are kept: dropping them would silently turn a
+      // pinned key into an eternal hand pin.
+      for (const f of extra) if (typeof e[f] === 'string' && e[f]) out[f] = e[f];
+      if (e.sequence !== undefined && e.sequence !== null) out.sequence = Number(e.sequence);
+      return out;
+    });
 }
 
 export function findTrustedIssuer(store, keyHex) {
@@ -13920,9 +13951,10 @@ export async function verifyCertificate(cert) {
 // A revocation is a statement signed by the SAME key that signed the artifact:
 // it binds the artifact kind, id and the SHA-256 of its canonical signed
 // payload, plus a reason and time. It is decisive offline once the signature
-// and the binding check out. The optional transparency-log bundle that proves
-// it was published is NOT ported: when one is attached, `logged` stays false
-// and a check says so instead of claiming a proof we did not verify.
+// and the binding check out. An optional transparency-log bundle is verified
+// too: when it proves this exact statement was logged, `logged` is true; a
+// bundle that does not verify is reported and never counted as a proof.
+
 
 
 
@@ -13945,6 +13977,21 @@ export function parseRevocationStatement(v) {
   };
   if (s.version !== REVOCATION_VERSION) throw new Error(`revocation: unsupported version ${JSON.stringify(s.version)}`);
   return s;
+}
+
+// marshalRevocationStatement reproduces Go's json.Marshal of the Statement
+// struct: declaration order, omitempty on reason. It is the artifact anchored
+// in the transparency log (not the signed bytes).
+export function marshalRevocationStatement(s) {
+  const parts = [
+    `"version":${goQuote(REVOCATION_VERSION)}`,
+    `"artifact_kind":${goQuote(s.artifactKind)}`,
+    `"artifact_id":${goQuote(s.artifactId)}`,
+    `"artifact_sha256":${goQuote(s.artifactSha256)}`,
+  ];
+  if (s.reason) parts.push(`"reason":${goQuote(s.reason)}`);
+  parts.push(`"revoked_at":${goQuote(s.revokedAt)}`, `"issuer_key":${goQuote(s.issuerKey)}`, `"signature":${goQuote(s.signature)}`);
+  return `{${parts.join(',')}}`;
 }
 
 // revocationSignedBytes is the exact newline-joined string the issuer signs.
@@ -14032,13 +14079,381 @@ export async function checkAttachedRevocation(cert) {
   out.revokedAt = s.revokedAt;
 
   if (proof.bundle) {
-    out.checks.push({
-      name: 'revocation-logged',
-      ok: false,
-      detail: 'transparency bundle attached but not verified (not ported)',
-    });
+    try {
+      const bundle = parseTranslogBundle(proof.bundle);
+      const res = await verifyTranslogBundle(bundle, utf8(marshalRevocationStatement(s)));
+      out.bundle = res;
+      if (!res.ok) throw new Error(res.error);
+      if (bundle.anchor.kind !== 'revocation' || bundle.anchor.id !== s.artifactId) {
+        throw new Error('inclusion proof is for a different record');
+      }
+      out.logged = true;
+      out.checks.push({
+        name: 'revocation-logged',
+        ok: true,
+        detail: `logged at leaf ${bundle.leafIndex} of ${bundle.treeHead.treeSize}`,
+      });
+    } catch (e) {
+      out.checks.push({ name: 'revocation-logged', ok: false, detail: `transparency bundle does not verify: ${e.message}` });
+    }
   }
   return out;
+}
+
+// translog.mjs — independent JavaScript verifier for Sift transparency-log
+// bundles (sift-translog-bundle/v1), mirroring internal/translog.
+//
+// A signed statement proves an issuer said something. A logged statement also
+// proves the issuer could not later deny it or backdate it: the statement was
+// published in an append-only Merkle log, and a signed tree head commits to
+// its position. This module implements the RFC 6962 primitives (leaf, node,
+// root, inclusion and consistency proofs), the tree-head and witness
+// cosignature formats, and bundle verification.
+//
+// Note: the VPMP Merkle tree in ../verifier/vpmp.mjs is a different
+// construction (its leaf hash binds the leaf index), so the RFC 6962
+// primitives here are implemented from trustkernel's definitions rather than
+// reused from it.
+
+
+
+
+export const BUNDLE_VERSION = 'sift-translog-bundle/v1';
+const TL_HASH_SIZE = 32;
+const TL_HEX_HASH = /^[0-9a-f]{64}$/i;
+const TL_HEX_KEY = /^[0-9a-f]{64}$/i;
+const TL_HEX_SIG = /^[0-9a-f]{128}$/i;
+
+function tlConcat(...parts) {
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) {
+    out.set(p, off);
+    off += p.length;
+  }
+  return out;
+}
+
+function tlBytesEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+/* ------------------------- RFC 6962 Merkle tree -------------------------- */
+
+/** rfc6962LeafHash = SHA-256(0x00 || data). */
+export function rfc6962LeafHash(data) {
+  return sha256(tlConcat(new Uint8Array([0x00]), data));
+}
+
+/** rfc6962NodeHash = SHA-256(0x01 || left || right). */
+export function rfc6962NodeHash(left, right) {
+  return sha256(tlConcat(new Uint8Array([0x01]), left, right));
+}
+
+/** rfc6962EmptyRoot = SHA-256(""), the empty-tree hash. */
+export function rfc6962EmptyRoot() {
+  return sha256(new Uint8Array(0));
+}
+
+function tlLargestPow2LessThan(n) {
+  let k = 1;
+  while (k * 2 < n) k *= 2;
+  return k;
+}
+
+/** rfc6962Root computes the Merkle Tree Hash of leaf hashes per RFC 6962. */
+export function rfc6962Root(leafHashes) {
+  const n = leafHashes.length;
+  if (n === 0) return rfc6962EmptyRoot();
+  if (n === 1) return leafHashes[0];
+  const k = tlLargestPow2LessThan(n);
+  return rfc6962NodeHash(rfc6962Root(leafHashes.slice(0, k)), rfc6962Root(leafHashes.slice(k)));
+}
+
+// inclusionTrace runs the RFC 6962 PATH verifier and records every step so the
+// UI can draw leaf-to-root. It is the same algorithm as verifyInclusion below.
+export function inclusionTrace(index, size, leafHash, proof, rootHash) {
+  if (!Number.isInteger(index) || !Number.isInteger(size) || index < 0 || size <= 0 || index >= size) {
+    return { ok: false, steps: [], reason: 'leaf index is outside the tree' };
+  }
+  const steps = [];
+  let fn = index;
+  let sn = size - 1;
+  let r = leafHash;
+  for (const p of proof) {
+    if (p.length !== TL_HASH_SIZE) return { ok: false, steps, reason: 'malformed hash in audit path' };
+    const left = fn % 2 === 1 || fn === sn;
+    const before = r;
+    if (left) {
+      r = rfc6962NodeHash(p, r);
+      while (fn % 2 === 0 && fn !== 0) {
+        fn >>= 1;
+        sn >>= 1;
+      }
+    } else {
+      r = rfc6962NodeHash(r, p);
+    }
+    steps.push({ side: left ? 'left' : 'right', sibling: p, acc: r, before });
+    fn >>= 1;
+    sn >>= 1;
+  }
+  const ok = sn === 0 && tlBytesEqual(r, rootHash);
+  return { ok, steps, computedRoot: r };
+}
+
+/** verifyInclusion checks an RFC 6962 audit path against a root. */
+export function verifyInclusion(index, size, leafHash, proof, rootHash) {
+  if (index < 0 || size <= 0 || index >= size) return false;
+  let fn = index;
+  let sn = size - 1;
+  let r = leafHash;
+  for (const p of proof) {
+    if (p.length !== TL_HASH_SIZE) return false;
+    if (fn % 2 === 1 || fn === sn) {
+      r = rfc6962NodeHash(p, r);
+      while (fn % 2 === 0 && fn !== 0) {
+        fn >>= 1;
+        sn >>= 1;
+      }
+    } else {
+      r = rfc6962NodeHash(r, p);
+    }
+    fn >>= 1;
+    sn >>= 1;
+  }
+  return sn === 0 && tlBytesEqual(r, rootHash);
+}
+
+// verifyConsistencySub mirrors RFC 6962's SUBPROOF structure as a verifier,
+// exactly like the Go recursive helper: it returns the reconstructed old and
+// new subtree roots plus the unconsumed remainder, so extra proof elements are
+// rejected rather than ignored.
+function verifyConsistencySub(m, n, complete, knownOld, proof) {
+  if (m === n) {
+    if (complete) return { old: knownOld, newRoot: knownOld, rest: proof, ok: true };
+    if (proof.length === 0) return { ok: false };
+    return { old: proof[0], newRoot: proof[0], rest: proof.slice(1), ok: true };
+  }
+  const k = tlLargestPow2LessThan(n);
+  if (m <= k) {
+    if (proof.length === 0) return { ok: false };
+    const rightRoot = proof[proof.length - 1];
+    const sub = verifyConsistencySub(m, k, complete, knownOld, proof.slice(0, -1));
+    if (!sub.ok) return { ok: false };
+    return { old: sub.old, newRoot: rfc6962NodeHash(sub.newRoot, rightRoot), rest: sub.rest, ok: true };
+  }
+  if (proof.length === 0) return { ok: false };
+  const leftRoot = proof[proof.length - 1];
+  const sub = verifyConsistencySub(m - k, n - k, false, new Uint8Array(TL_HASH_SIZE), proof.slice(0, -1));
+  if (!sub.ok) return { ok: false };
+  return { old: rfc6962NodeHash(leftRoot, sub.old), newRoot: rfc6962NodeHash(leftRoot, sub.newRoot), rest: sub.rest, ok: true };
+}
+
+/** verifyConsistency checks that firstRoot (size m) is a prefix of secondRoot (size n). */
+export function verifyConsistency(firstSize, secondSize, firstRoot, secondRoot, proof) {
+  if (firstSize < 0 || secondSize < 0 || firstSize > secondSize) return false;
+  if (firstSize === 0) return proof.length === 0;
+  const sub = verifyConsistencySub(firstSize, secondSize, true, firstRoot, proof);
+  return sub.ok && sub.rest.length === 0 && tlBytesEqual(sub.old, firstRoot) && tlBytesEqual(sub.newRoot, secondRoot);
+}
+
+/* ------------------------------ wire formats ----------------------------- */
+
+// anchorBytes reproduces Go's json.Marshal(Anchor): declaration order with no
+// omitempty, and encoding/json's string escaping.
+export function anchorBytes(a) {
+  return utf8(
+    `{"kind":${goQuote(String(a.kind || ''))},"id":${goQuote(String(a.id || ''))},"sha256":${goQuote(
+      String(a.sha256 || ''),
+    )},"time":${goQuote(String(a.time || ''))}}`,
+  );
+}
+
+// treeHeadSignedBytes is the exact string a log signs:
+// "sift-translog/v1\n<size>\n<root>\n<timestamp>".
+export function treeHeadSignedBytes(h) {
+  return utf8(`sift-translog/v1\n${h.treeSize}\n${h.rootHash}\n${h.timestamp}`);
+}
+
+// cosignatureSignedBytes is the exact string a witness signs.
+export function cosignatureSignedBytes(c) {
+  return utf8(`sift-witness/v1\n${c.treeSize}\n${c.rootHash}\n${c.timestamp}\n${c.witnessKey}`);
+}
+
+// parseTranslogBundle normalizes the bundle fields and refuses malformed
+// structure. It does not verify anything; verifyTranslogBundle does.
+export function parseTranslogBundle(v) {
+  if (!v || typeof v !== 'object') throw new Error('translog: bundle is missing');
+  const th = v.tree_head || {};
+  const b = {
+    version: String(v.version || ''),
+    anchor: {
+      kind: String(v.anchor?.kind || ''),
+      id: String(v.anchor?.id || ''),
+      sha256: String(v.anchor?.sha256 || ''),
+      time: String(v.anchor?.time || ''),
+    },
+    leafIndex: Number(v.leaf_index ?? 0),
+    auditPath: Array.isArray(v.audit_path) ? v.audit_path.map(String) : [],
+    treeHead: {
+      treeSize: Number(th.tree_size ?? 0),
+      rootHash: String(th.root_hash || ''),
+      timestamp: String(th.timestamp || ''),
+      publicKey: String(th.public_key || ''),
+      signature: String(th.signature || ''),
+    },
+    witness: null,
+  };
+  if (!Number.isSafeInteger(b.leafIndex)) throw new Error('translog: leaf_index is not an integer');
+  if (!Number.isSafeInteger(b.treeHead.treeSize)) throw new Error('translog: tree_size is not an integer');
+  const w = v.witness_cosignature;
+  if (w && typeof w === 'object') {
+    b.witness = {
+      treeSize: Number(w.tree_size ?? 0),
+      rootHash: String(w.root_hash || ''),
+      timestamp: String(w.timestamp || ''),
+      witnessKey: String(w.witness_key || ''),
+      signature: String(w.signature || ''),
+    };
+    if (!Number.isSafeInteger(b.witness.treeSize)) throw new Error('translog: witness tree_size is not an integer');
+  }
+  return b;
+}
+
+function tlDecodeHash(hex) {
+  if (!TL_HEX_HASH.test(hex)) return null;
+  return hexToBytes(hex.toLowerCase());
+}
+
+// verifyTreeHead checks the head's signature against the key it carries, and
+// against a pinned key when one is supplied (exact equality, like Go).
+export async function verifyTreeHead(h, pinnedKey = null) {
+  if (!TL_HEX_KEY.test(h.publicKey) || !TL_HEX_SIG.test(h.signature)) return false;
+  if (pinnedKey !== null && h.publicKey.toLowerCase() !== String(pinnedKey).toLowerCase()) return false;
+  const key = await crypto.subtle.importKey('raw', hexToBytes(h.publicKey.toLowerCase()), { name: 'Ed25519' }, false, ['verify']);
+  return crypto.subtle.verify('Ed25519', key, hexToBytes(h.signature.toLowerCase()), treeHeadSignedBytes(h));
+}
+
+// verifyCosignature checks a witness cosignature against the key it names, and
+// against a pinned witness key when one is supplied.
+export async function verifyCosignature(c, pinnedKey = null) {
+  if (!TL_HEX_KEY.test(c.witnessKey) || !TL_HEX_SIG.test(c.signature)) return false;
+  if (pinnedKey !== null && c.witnessKey.toLowerCase() !== String(pinnedKey).toLowerCase()) return false;
+  const key = await crypto.subtle.importKey('raw', hexToBytes(c.witnessKey.toLowerCase()), { name: 'Ed25519' }, false, ['verify']);
+  return crypto.subtle.verify('Ed25519', key, hexToBytes(c.signature.toLowerCase()), cosignatureSignedBytes(c));
+}
+
+// verifyTranslogBundle mirrors translog.VerifyBundle: it proves artifact is the
+// leaf at leaf_index in the tree committed by the signed head, and checks the
+// witness cosignature when one is present. logKey/witnessKey pin the signers;
+// null trusts the key the document carries (integrity only, never identity).
+// It returns a structured result instead of throwing so the UI can explain
+// exactly which link failed.
+export async function verifyTranslogBundle(bundle, artifact, { logKey = null, witnessKey = null, requireWitness = false } = {}) {
+  const out = {
+    ok: false,
+    error: '',
+    detail: {
+      version: bundle.version,
+      anchor: bundle.anchor,
+      leafIndex: bundle.leafIndex,
+      treeSize: bundle.treeHead.treeSize,
+      rootHash: bundle.treeHead.rootHash,
+      auditPath: bundle.auditPath,
+      treeHeadKey: bundle.treeHead.publicKey,
+      treeHeadOk: false,
+      logKeyPinned: !!logKey,
+      witnessKeyPinned: !!witnessKey,
+      inclusionOk: false,
+      witness: bundle.witness ? 'invalid' : 'absent',
+      witnessKey: bundle.witness?.witnessKey || '',
+      trace: [],
+    },
+  };
+  const fail = (error) => {
+    out.error = error;
+    return out;
+  };
+
+  if (bundle.version !== BUNDLE_VERSION) return fail(`unsupported bundle version ${JSON.stringify(bundle.version)}`);
+  const artifactDigest = bytesToHex(sha256(artifact));
+  if (bundle.anchor.sha256 !== artifactDigest) return fail('bundle anchor does not match the artifact');
+  if (bundle.leafIndex < 0 || bundle.treeHead.treeSize <= 0 || bundle.leafIndex >= bundle.treeHead.treeSize) {
+    return fail('bundle leaf index is outside the tree');
+  }
+
+  const path = [];
+  for (const s of bundle.auditPath) {
+    const h = tlDecodeHash(s);
+    if (!h) return fail('malformed hash in audit path');
+    path.push(h);
+  }
+  const rootHash = tlDecodeHash(bundle.treeHead.rootHash);
+  if (!rootHash) return fail('bad root hash in tree head');
+
+  const leaf = rfc6962LeafHash(anchorBytes(bundle.anchor));
+  const trace = inclusionTrace(bundle.leafIndex, bundle.treeHead.treeSize, leaf, path, rootHash);
+  out.detail.trace = trace.steps;
+  out.detail.inclusionOk = trace.ok;
+  if (!trace.ok) return fail('inclusion proof does not verify against the signed root');
+
+  out.detail.treeHeadOk = await verifyTreeHead(bundle.treeHead, logKey);
+  if (!out.detail.treeHeadOk) return fail(logKey ? 'tree head signature does not verify against the pinned log key' : 'tree head signature does not verify');
+
+  if (bundle.witness) {
+    const w = bundle.witness;
+    if (w.treeSize !== bundle.treeHead.treeSize || w.rootHash !== bundle.treeHead.rootHash || w.timestamp !== bundle.treeHead.timestamp) {
+      return fail('witness cosignature does not cover this tree head');
+    }
+    if (!(await verifyCosignature(w, witnessKey))) return fail('witness cosignature does not verify');
+    out.detail.witness = 'verified';
+  } else if (requireWitness) {
+    return fail('bundle has no witness cosignature');
+  }
+
+  out.ok = true;
+  return out;
+}
+
+// verifyTranslogBundlePinned is verifyTranslogBundle with trust-on-first-use
+// refused: the log key must be pinned, and a witness cosignature must be
+// pinned too.
+export async function verifyTranslogBundlePinned(bundle, artifact, logKey, witnessKey) {
+  if (!logKey) return { ok: false, error: 'unpinned bundle refused: no log key pinned (TOFU proves only self-consistency)' };
+  if (bundle.witness && !witnessKey) return { ok: false, error: 'bundle carries a witness cosignature but no witness key is pinned (TOFU refused)' };
+  return verifyTranslogBundle(bundle, artifact, { logKey, witnessKey });
+}
+
+// parseConsistency normalizes a Consistency document.
+export function parseConsistency(v) {
+  if (!v || typeof v !== 'object') throw new Error('translog: consistency proof is missing');
+  const c = {
+    firstSize: Number(v.first_size ?? 0),
+    secondSize: Number(v.second_size ?? 0),
+    firstRoot: String(v.first_root || ''),
+    secondRoot: String(v.second_root || ''),
+    proof: Array.isArray(v.proof) ? v.proof.map(String) : [],
+  };
+  if (!Number.isSafeInteger(c.firstSize) || !Number.isSafeInteger(c.secondSize)) throw new Error('translog: consistency sizes are not integers');
+  return c;
+}
+
+// verifyConsistencyDocument checks a Consistency document end to end.
+export function verifyConsistencyDocument(c) {
+  const first = tlDecodeHash(c.firstRoot);
+  const second = tlDecodeHash(c.secondRoot);
+  if (!first || !second) return false;
+  const proof = [];
+  for (const s of c.proof) {
+    const h = tlDecodeHash(s);
+    if (!h) return false;
+    proof.push(h);
+  }
+  return verifyConsistency(c.firstSize, c.secondSize, first, second, proof);
 }
 
 // issuer.mjs — independent JavaScript verifier for Sift IssuerStatements
@@ -14047,8 +14462,10 @@ export async function checkAttachedRevocation(cert) {
 // A statement declares an issuer's key set (status + validity window) and is
 // signed by one of those keys. This module verifies one statement: its exact
 // signed bytes, the Ed25519 signature, internal consistency, and whether a key
-// may be trusted at a given instant. Chain verification (VerifyChain, PinTrust)
-// is the policy layer and is not ported yet.
+// may be trusted at a given instant. It also verifies statement chains and the
+// trust-policy layer (Trusted, PinTrust and the trust-store lookup rules),
+// including an attached transparency-log inclusion proof when one is present.
+
 
 
 
@@ -14248,6 +14665,246 @@ export async function verifyIssuerChain(chain) {
 export function issuerKeyUsable(chain, keyHex, t) {
   if (!chain.length) return false;
   return issuerKeyUsableAt(chain[chain.length - 1], keyHex, t);
+}
+
+/* ----------------------------- trust policy ------------------------------ */
+
+export const TRUST_STORE_FORMAT = 'sift-trust/v1';
+
+// normalizeIssuerKey validates and lowercases a hex public key, accepting the
+// separators a human copies from a certificate (spaces and colons), exactly
+// like attest.normalizeHexKey. It returns null for anything malformed.
+export function normalizeIssuerKey(v) {
+  const key = String(v ?? '').toLowerCase().replace(/[\s:]/g, '');
+  return /^[0-9a-f]{64}$/.test(key) ? key : null;
+}
+
+// trustEntries returns the well-formed entries of a sift-trust/v1 store,
+// preserving the optional statement-derived fields (status, window, lineage,
+// sequence, statement) that a hand pin does not have.
+export function trustEntries(store) {
+  const list = Array.isArray(store?.issuers) ? store.issuers : [];
+  const out = [];
+  for (const e of list) {
+    const key = normalizeIssuerKey(e?.key);
+    if (!key) continue;
+    out.push({
+      key,
+      label: String(e.label || ''),
+      addedAt: String(e.added_at || ''),
+      issuer: String(e.issuer || ''),
+      status: String(e.status || ''),
+      notBefore: String(e.not_before || ''),
+      notAfter: String(e.not_after || ''),
+      lineage: String(e.lineage || ''),
+      sequence: e.sequence === undefined || e.sequence === null ? null : BigInt(e.sequence),
+      statement: String(e.statement || ''),
+    });
+  }
+  return out;
+}
+
+// trustStoreDocument renders entries back into the sift-trust/v1 wire format.
+export function trustStoreDocument(entries) {
+  return {
+    format: TRUST_STORE_FORMAT,
+    issuers: entries.map((e) => {
+      const o = { key: e.key };
+      if (e.label) o.label = e.label;
+      if (e.addedAt) o.added_at = e.addedAt;
+      if (e.issuer) o.issuer = e.issuer;
+      if (e.status) o.status = e.status;
+      if (e.notBefore) o.not_before = e.notBefore;
+      if (e.notAfter) o.not_after = e.notAfter;
+      if (e.lineage) o.lineage = e.lineage;
+      if (e.sequence !== null && e.sequence !== undefined && e.sequence > 0n) o.sequence = Number(e.sequence);
+      if (e.statement) o.statement = e.statement;
+      return o;
+    }),
+  };
+}
+
+// truncateSecond drops sub-second precision, like Go's time.Truncate(time.Second).
+function truncateSecond(ns) {
+  const one = 1_000_000_000n;
+  return (ns / one) * one;
+}
+
+// withinTrustWindow mirrors attest.withinTrustWindow. NotAfter is inclusive for
+// an active key but exclusive (to the second) for a superseded one, because
+// there it is the retirement instant: a signature made a moment after the
+// rotation must not slip through the same second.
+export function withinTrustWindow(e, t) {
+  if (e.notBefore) {
+    const from = parseRFC3339Nano(e.notBefore);
+    if (from === null || t < from) return false;
+  }
+  if (e.notAfter) {
+    const to = parseRFC3339Nano(e.notAfter);
+    if (to === null) return false;
+    if (e.status === 'superseded') {
+      if (!(t < truncateSecond(to))) return false;
+    } else if (t > to) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// lookupTrustAt mirrors TrustStore.LookupAt: a hand-pinned key has no window;
+// a statement-pinned key is accepted only while its status allows and t is
+// inside its window. A compromised or unknown status fails closed.
+export function lookupTrustAt(store, keyHex, t) {
+  const key = normalizeIssuerKey(keyHex);
+  if (!key) return null;
+  const e = trustEntries(store).find((x) => x.key === key);
+  if (!e) return null;
+  if (!['', KEY_ACTIVE, KEY_SUPERSEDED].includes(e.status)) return null;
+  if (!withinTrustWindow(e, t)) return null;
+  return e;
+}
+
+function statementDigest(s) {
+  return bytesToHex(sha256(utf8(marshalIssuerStatement(s))));
+}
+
+// trusted ports issuer.Trusted exactly: the first statement is pinned when its
+// digest or one of its keys matches. Note the Go rule that configuring NO pin
+// returns true ("only self-consistent" is the caller's interpretation). The UI
+// deliberately does not use this default: pinDecision requires a real pin.
+export function trusted(chain, pinnedDigest, pinnedKey) {
+  if (!Array.isArray(chain) || chain.length === 0) return false;
+  if (pinnedDigest && statementDigest(chain[0]) === pinnedDigest) return true;
+  if (pinnedKey && issuerKeyStatus(chain[0], pinnedKey)) return true;
+  return !pinnedDigest && !pinnedKey;
+}
+
+// pinDecision is the portal's fail-closed trust decision: unlike Go's Trusted,
+// no configured pin is never "trusted". It also reports which key a key pin
+// matched and its status at the statement, so a compromised key is visible.
+export function pinDecision(store, chain) {
+  const out = { configured: false, pinned: false, matchedBy: '', entry: null, reason: '' };
+  if (!Array.isArray(chain) || chain.length === 0) return out;
+  const lineage = statementDigest(chain[0]);
+  const entries = trustEntries(store);
+  const pinned = entries.filter((e) => e.lineage && e.lineage === lineage);
+  if (pinned.length) {
+    out.configured = true;
+    const head = pinned.reduce((a, b) => ((b.sequence ?? -1n) > (a.sequence ?? -1n) ? b : a));
+    out.entry = head;
+    const headDigest = statementDigest(chain[chain.length - 1]);
+    if (head.statement !== headDigest) {
+      out.reason = 'the chain is not the pinned statement (rollback or fork)';
+      return out;
+    }
+    out.pinned = true;
+    out.matchedBy = 'lineage';
+    return out;
+  }
+  const first = chain[0];
+  const digest = statementDigest(first);
+  out.configured = entries.some((e) => e.key || e.lineage);
+  for (const e of entries) {
+    if (e.statement && e.statement === digest) {
+      out.pinned = true;
+      out.matchedBy = 'digest';
+      out.entry = e;
+      return out;
+    }
+    const k = issuerKeyStatus(first, e.key);
+    if (k) {
+      out.pinned = true;
+      out.matchedBy = 'key';
+      out.entry = e;
+      out.reason = k.status === KEY_COMPROMISED ? `pinned key is ${KEY_COMPROMISED} in statement 0` : '';
+      return out;
+    }
+  }
+  return out;
+}
+
+// earlierTime returns the earlier of two RFC 3339 bounds, ignoring empty or
+// unparseable ones, exactly like issuer.earlierTime.
+export function earlierTime(a, b) {
+  const ta = parseRFC3339Nano(a);
+  const tb = parseRFC3339Nano(b);
+  if (ta !== null && tb !== null) return a && ta <= tb ? a : b;
+  if (ta !== null) return a;
+  if (tb !== null) return b;
+  return '';
+}
+
+// pinTrust ports issuer.PinTrust: it verifies the chain, refuses a rollback or
+// fork of what is already pinned for this lineage, replaces the lineage's
+// entries with the head statement's keys, and stamps a superseded key's
+// effective NotAfter with the retirement time. It returns a new store so the
+// UI can decide where the pin lives (session or device).
+export function pinTrust(store, chain) {
+  if (!store || typeof store !== 'object') throw new Error('issuer: a trust store is required');
+  return verifyIssuerChain(chain).then(() => {
+    const head = chain[chain.length - 1];
+    const lineage = statementDigest(chain[0]);
+    const entries = trustEntries(store);
+
+    for (const e of entries) {
+      if (e.lineage !== lineage || !e.statement) continue;
+      if (e.sequence !== null && e.sequence > head.sequence) {
+        throw new Error(`issuer: statement ${head.sequence} is older than the pinned statement ${e.sequence} (rollback refused)`);
+      }
+      // sequence 0 is omitted on the wire (Go's omitempty), so an absent
+      // sequence means statement 0; the digest check still refuses a fork.
+      const seq = e.sequence === null ? 0 : Number(e.sequence);
+      if (seq < 0 || seq >= chain.length || statementDigest(chain[seq]) !== e.statement) {
+        throw new Error(`issuer: statement ${head.sequence} does not extend the pinned statement ${e.sequence} (fork refused)`);
+      }
+    }
+
+    const kept = entries.filter((e) => e.lineage !== lineage);
+    const removed = entries.length - kept.length;
+    const added = [];
+    for (const k of head.keys) {
+      const e = {
+        key: k.key,
+        label: head.issuer,
+        addedAt: '',
+        issuer: head.issuer,
+        status: k.status,
+        notBefore: k.notBefore,
+        notAfter: k.status === KEY_SUPERSEDED ? earlierTime(k.notAfter, head.issuedAt) : k.notAfter,
+        lineage,
+        sequence: head.sequence,
+        statement: statementDigest(head),
+      };
+      // Go keeps an existing entry's original AddedAt; the UI stamps new ones.
+      const prev = entries.find((x) => x.key === k.key && x.addedAt);
+      if (prev) e.addedAt = prev.addedAt;
+      added.push(e);
+    }
+    return { store: trustStoreDocument([...kept, ...added]), result: { issuer: head.issuer, sequence: head.sequence, added: added.length, removed } };
+  });
+}
+
+/* ----------------------- proof verification (logged) --------------------- */
+
+// verifyIssuerProof checks a statement and, when a transparency-log bundle is
+// attached, that the bundle proves the statement is logged. It mirrors
+// issuer.Proof.Verify: the artifact is the statement's canonical JSON, and the
+// anchor must be an issuer anchor. logKey/witnessKey may be null to trust the
+// bundle's own keys (integrity only).
+export async function verifyIssuerProof(proof, { logKey = null, witnessKey = null } = {}) {
+  const st = parseIssuerStatement(proof?.statement ?? proof);
+  await validateIssuerStatement(st);
+  const out = { statement: st, logged: false, bundle: null, checks: [] };
+  if (proof?.bundle) {
+    const bundle = parseTranslogBundle(proof.bundle);
+    const res = await verifyTranslogBundle(bundle, utf8(marshalIssuerStatement(st)), { logKey, witnessKey });
+    out.bundle = res;
+    if (!res.ok) throw new Error(`issuer: inclusion proof: ${res.error}`);
+    if (bundle.anchor.kind !== 'issuer') throw new Error('issuer: inclusion proof is not an issuer anchor');
+    out.logged = true;
+    out.checks.push({ name: 'issuer-logged', ok: true, detail: `logged at leaf ${bundle.leafIndex} of ${bundle.treeHead.treeSize}` });
+  }
+  return out;
 }
 
 // i18n.mjs — every user-visible string in the portal, in English and Uzbek.
@@ -14507,6 +15164,66 @@ export const STRINGS = {
     'footer.module': 'Verifier module SHA-256',
     'footer.page': 'Page interface SHA-256',
     'footer.standards': 'Standards',
+
+    'issuer.verified': 'TRUSTED CHAIN',
+    'issuer.verifiedTitle': 'PINNED ISSUER CHAIN',
+    'issuer.verifiedSub': 'The chain is append-only and statement 0 is the identity you pinned.',
+    'issuer.unpinned': 'VALID CHAIN',
+    'issuer.unpinnedTitle': 'UNPINNED ISSUER CHAIN',
+    'issuer.unpinnedSub': 'The chain is internally consistent, but nothing pins its first statement to an identity you chose. Self-consistency is not identity.',
+    'issuer.invalid': 'INVALID CHAIN',
+    'issuer.invalidTitle': 'CHAIN REJECTED',
+    'issuer.invalidSub': 'The statement chain breaks an append-only rule or a signature does not verify.',
+    'issuer.headSequence': 'Head sequence',
+    'issuer.headDigest': 'Head statement digest',
+    'issuer.lineage': 'Lineage (statement 0 digest)',
+    'issuer.statementCount': 'Statements',
+    'issuer.matchedBy': 'Matched by',
+    'issuer.pinReason': 'Pin note',
+    'issuer.inspectorTitle': 'Issuer & key inspector',
+    'issuer.algorithm': 'Algorithm',
+    'issuer.trustSource': 'Trust source',
+    'issuer.notPinned': 'Not pinned',
+    'issuer.noStatement': 'No issuer statement is pinned for this key.',
+    'issuer.pinnedStatement': 'Pinned statement',
+    'issuer.usableAtSigning': 'Key usable when signed',
+    'issuer.atLabel': 'Instant to evaluate key usability (RFC 3339)',
+    'issuer.na': 'N/A',
+    'issuer.yes': 'yes',
+    'issuer.no': 'no',
+    'issuer.pinSession': 'Pin this issuer chain for this session',
+    'issuer.pinDevice': 'Remember this chain on this device',
+    'issuer.pinNote': 'A chain pin records every head key with its status and window, and refuses a rollback or fork.',
+    'issuer.pinnedNote': 'Issuer chain pinned.',
+    'issuer.step.chain': 'Append-only statement chain',
+    'issuer.step.chainHint': 'Each statement carries the digest of the previous one, so history cannot be edited, reordered or dropped.',
+    'issuer.step.signatures': 'Ed25519 signatures',
+    'issuer.step.keys': 'Key history',
+    'issuer.step.keysHint': 'Statuses only move forward. Pick an instant to ask whether a key was usable then.',
+    'issuer.step.pin': 'Identity pin',
+    'issuer.step.pinHint': 'Chain validity and issuer identity are separate: a valid chain is not trusted until statement 0 is pinned out of band.',
+    'issuer.check.pin': 'Pinned identity',
+    'issuer.check.statement-0': 'Statement 0',
+    'issuer.check.statement-1': 'Statement 1',
+    'issuer.check.statement-2': 'Statement 2',
+    'issuer.check.chain-history': 'Chain history is complete',
+    'issuer.check.issuer-logged': 'Issuer statement is transparency-logged',
+    'translog.title': 'Transparency log',
+    'translog.anchor': 'Anchor',
+    'translog.leaf': 'Leaf index / tree size',
+    'translog.root': 'Signed root',
+    'translog.inclusion': 'Inclusion proof',
+    'translog.head': 'Tree head signature',
+    'translog.witness': 'Witness cosignature',
+    'translog.witnessAbsent': 'Not attached',
+    'translog.witnessVerified': 'Verified',
+    'translog.witnessInvalid': 'Invalid',
+    'translog.verified': 'logged and included',
+    'translog.unverified': 'NOT verified',
+    'translog.step': 'Merkle path, leaf to root',
+    'translog.stepHint': 'Each row folds one sibling hash into the running root; the last value must equal the signed root.',
+    'translog.computedRoot': 'Recomputed root',
+    'translog.tofuNote': 'No log key is pinned in this page, so the tree head and witness keys are read from the proof itself (trust on first use). The inclusion proof is still checked against the signed root.',
   },
 
   uz: {
@@ -14759,6 +15476,66 @@ export const STRINGS = {
     'footer.module': 'Tekshiruv moduli SHA-256',
     'footer.page': 'Sahifa interfeysi SHA-256',
     'footer.standards': 'Standartlar',
+
+    'issuer.verified': 'ISBOTLANGAN ZANJIR',
+    'issuer.verifiedTitle': 'MAHKAMLANGAN ISSUER ZANJIRI',
+    'issuer.verifiedSub': 'Zanjir faqat qo\'shiladigan (append-only) va 0-statement siz mahkamlagan shaxsdir.',
+    'issuer.unpinned': 'HAQIQIY ZANJIR',
+    'issuer.unpinnedTitle': 'MAHKAMLANMAGAN ISSUER ZANJIRI',
+    'issuer.unpinnedSub': 'Zanjir ichki izchil, lekin uning birinchi statement\'ini siz tanlagan shaxsga bog\'laydigan pin yo\'q. O\'z-o\'ziga moslik — shaxs emas.',
+    'issuer.invalid': 'HAQIQIY EMAS',
+    'issuer.invalidTitle': 'ZANJIR RAD ETILDI',
+    'issuer.invalidSub': 'Zanjir append-only qoidasini buzdi yoki imzo tekshirilmadi.',
+    'issuer.headSequence': 'Oxirgi statement raqami',
+    'issuer.headDigest': 'Oxirgi statement digest\'i',
+    'issuer.lineage': 'Lineage (0-statement digest\'i)',
+    'issuer.statementCount': 'Statement\'lar',
+    'issuer.matchedBy': 'Qanday moslandi',
+    'issuer.pinReason': 'Pin izohi',
+    'issuer.inspectorTitle': 'Issuer va kalit inspektori',
+    'issuer.algorithm': 'Algoritm',
+    'issuer.trustSource': 'Ishonch manbasi',
+    'issuer.notPinned': 'Mahkamlanmagan',
+    'issuer.noStatement': 'Bu kalit uchun issuer statement\'i mahkamlanmagan.',
+    'issuer.pinnedStatement': 'Mahkamlangan statement',
+    'issuer.usableAtSigning': 'Imzolashda kalit ishlatila oladimi',
+    'issuer.atLabel': 'Kalit ishlatilishini baholash vaqti (RFC 3339)',
+    'issuer.na': 'Mavjud emas',
+    'issuer.yes': 'ha',
+    'issuer.no': 'yo\'q',
+    'issuer.pinSession': 'Bu issuer zanjirini shu sessiya uchun mahkamla',
+    'issuer.pinDevice': 'Bu zanjirni qurilmada eslab qol',
+    'issuer.pinNote': 'Zanjir pin\'i har bir head kalitni statusi va oynasi bilan yozadi, rollback yoki forkni rad etadi.',
+    'issuer.pinnedNote': 'Issuer zanjiri mahkamlandi.',
+    'issuer.step.chain': 'Faqat qo\'shiladigan statement zanjiri',
+    'issuer.step.chainHint': 'Har bir statement oldingisining digest\'ini olib yuradi, shuning uchun tarixni tahrirlab, tartibini o\'zgartirib yoki olib tashlab bo\'lmaydi.',
+    'issuer.step.signatures': 'Ed25519 imzolari',
+    'issuer.step.keys': 'Kalitlar tarixi',
+    'issuer.step.keysHint': 'Status faqat oldinga harakatlanadi. Kalit o\'sha vaqtda ishlatilganini bilish uchun vaqt tanlang.',
+    'issuer.step.pin': 'Shaxs pin\'i',
+    'issuer.step.pinHint': 'Zanjir haqiqiyligi va issuer shaxsi alohida: 0-statement tashqaridan mahkamlanmaguncha zanjir ishonchli emas.',
+    'issuer.check.pin': 'Mahkamlangan shaxs',
+    'issuer.check.statement-0': '0-statement',
+    'issuer.check.statement-1': '1-statement',
+    'issuer.check.statement-2': '2-statement',
+    'issuer.check.chain-history': 'Zanjir tarixi to\'liq',
+    'issuer.check.issuer-logged': 'Issuer statement\'i translog\'da nashr qilingan',
+    'translog.title': 'Shaffoflik jurnali',
+    'translog.anchor': 'Anchor',
+    'translog.leaf': 'Leaf indeksi / daraxt o\'lchami',
+    'translog.root': 'Imzolangan ildiz',
+    'translog.inclusion': 'Inclusion isboti',
+    'translog.head': 'Tree head imzosi',
+    'translog.witness': 'Witness kosignaturasi',
+    'translog.witnessAbsent': 'Biriktirilmagan',
+    'translog.witnessVerified': 'Tekshirildi',
+    'translog.witnessInvalid': 'Noto\'g\'ri',
+    'translog.verified': 'jurnalda va daraxtda',
+    'translog.unverified': 'TEKSHIRILMADI',
+    'translog.step': 'Merkle yo\'li, leaf\'dan ildizga',
+    'translog.stepHint': 'Har bir qator bitta sibling hash\'ni joriy ildizga qo\'shadi; oxirgi qiymat imzolangan ildizga teng bo\'lishi shart.',
+    'translog.computedRoot': 'Qayta hisoblangan ildiz',
+    'translog.tofuNote': 'Bu sahifada log kaliti mahkamlanmagan, shuning uchun tree head va witness kalitlari isbotning o\'zidan olinadi (birinchi ko\'rishda ishonch). Inclusion isboti baribir imzolangan ildizga tekshiriladi.',
   },
 };
 
@@ -14770,6 +15547,9 @@ export function t(lang, key) {
 // app.mjs — the DOM layer. Every decision it renders comes from core.mjs;
 // this file only turns a verdict into pixels, and never decides whether a
 // certificate is valid by itself.
+
+
+
 
 
 
@@ -14803,6 +15583,8 @@ const state = {
   lastDurationMs: 0,
   mode: 'vpmp',
   cert: null,
+  issuer: null,
+  issuerAt: '',
   worker: null,
   workerUrl: '',
   workerSeq: 0,
@@ -14865,6 +15647,19 @@ function looksLikeCertificate(v) {
   return !!v && typeof v === 'object' && /^ss-cert\//.test(String(v.version || '')) && v.assessment && typeof v.assessment === 'object';
 }
 
+function looksLikeIssuer(v) {
+  return !!v && typeof v === 'object' && v.version === 'sift-issuer/v1' && typeof v.issuer === 'string';
+}
+
+function looksLikeIssuerChain(v) {
+  return looksLikeIssuer(v) || (Array.isArray(v) && v.length > 0 && v.every(looksLikeIssuer));
+}
+
+// An issuer proof is a statement plus a transparency-log bundle.
+function looksLikeIssuerProof(v) {
+  return !!v && typeof v === 'object' && looksLikeIssuer(v.statement) && !!v.bundle;
+}
+
 function hasKey(lang, key) {
   return t(lang, key) !== key;
 }
@@ -14903,6 +15698,7 @@ function applyI18n() {
 function rerenderAll() {
   applyI18n();
   if (state.mode === 'cert') renderCertificate();
+  else if (state.mode === 'issuer') renderIssuerChain();
   else render(state.result);
   renderRegistry();
   renderBatch();
@@ -15412,7 +16208,7 @@ async function handleCertificate(cert) {
     result.errors.push({ name: 'revoked', detail });
   }
   const entry = findTrustedIssuer(allTrust(), cert.public_key || '');
-  state.cert = { cert, result, pinned: !!entry, trustLabel: entry?.label || '' };
+  state.cert = { cert, result, revocation, pinned: !!entry, trustLabel: entry?.label || '' };
   state.mode = 'cert';
   renderCertificate();
 }
@@ -15464,6 +16260,8 @@ function renderCertificate() {
   renderCertFacts(s);
   renderCertChecks(result);
   renderCertPinRow(s);
+  renderIssuerCard(s);
+  renderTranslogCard(s.revocation?.bundle, 'revocation');
   document.dispatchEvent(new CustomEvent('sift:verify', { detail: { mode: 'cert', valid: !!result.valid } }));
 }
 
@@ -15541,6 +16339,18 @@ function renderCertSteps({ cert, result }) {
     li.append(body);
     list.append(li);
   }
+
+  // 05 the revocation's transparency-log proof, when one is attached
+  const bundle = state.cert?.revocation?.bundle;
+  if (bundle) {
+    const { li, head } = stepShell(5, 'translog.title');
+    li.dataset.status = bundle.ok ? 'ok' : 'bad';
+    head.append(statusChip(bundle.ok ? 'ok' : 'bad', t(state.lang, bundle.ok ? 'inspector.pass' : 'inspector.fail')));
+    const body = el('div', 'step-body');
+    body.append(translogRows(bundle));
+    li.append(body);
+    list.append(li);
+  }
 }
 
 function renderCertFacts({ cert, pinned, trustLabel }) {
@@ -15612,6 +16422,386 @@ function renderCertPinRow({ cert, pinned, trustLabel }) {
   }
 }
 
+/* -------------------------- issuer statements ---------------------------- */
+
+// trustSource names where a pinned key came from. Exact key equality is the
+// identity; the label is display only.
+function trustSource(entry) {
+  if (!entry) return 'none';
+  if (normalizeTrustStore(state.trustStore).some((e) => e.key === entry.key)) return 'shipped';
+  if (state.rememberedPins.some((e) => e.key === entry.key)) return 'remembered';
+  if (state.sessionPins.some((e) => e.key === entry.key)) return 'session';
+  return 'none';
+}
+
+async function handleIssuerChain(value) {
+  let chain;
+  let translog = null;
+  try {
+    if (looksLikeIssuerProof(value)) {
+      chain = [parseIssuerStatement(value.statement)];
+      const bundle = parseTranslogBundle(value.bundle);
+      translog = await verifyTranslogBundle(bundle, utf8(marshalIssuerStatement(chain[0])));
+      if (translog.ok && bundle.anchor.kind !== 'issuer') {
+        translog.ok = false;
+        translog.error = 'the inclusion proof is not an issuer anchor';
+      }
+    } else {
+      chain = (Array.isArray(value) ? value : [value]).map(parseIssuerStatement);
+    }
+  } catch (e) {
+    state.result = { kind: 'error', reason: e?.message || String(e) };
+    render(state.result);
+    return;
+  }
+
+  const result = { valid: true, checks: [], errors: [] };
+  try {
+    // A single mid-chain statement cannot prove its history: validate it, and
+    // say so, rather than pretending the chain was checked.
+    if (chain.length === 1 && chain[0].sequence > 0n) await validateIssuerStatement(chain[0]);
+    else await verifyIssuerChain(chain);
+  } catch (e) {
+    result.valid = false;
+    result.errors.push({ name: 'chain', detail: e.message });
+  }
+  if (chain.length === 1 && chain[0].sequence > 0n) {
+    result.checks.push({ name: 'chain-history', ok: false, detail: `statement ${chain[0].sequence}: the earlier statements were not supplied, so the history is not verified` });
+  }
+  for (let i = 0; i < chain.length; i++) {
+    const st = chain[i];
+    result.checks.push({ name: `statement-${i}`, ok: true, detail: `#${st.sequence} · ${st.issuedAt} · ${st.keys.length} keys · signer ${shortKey(st.signerKey)}` });
+  }
+  if (translog) {
+    if (!translog.ok) result.errors.push({ name: 'inclusion', detail: translog.error });
+    result.checks.push({ name: 'issuer-logged', ok: translog.ok, detail: translog.ok ? `included at leaf ${translog.detail.leafIndex} of ${translog.detail.treeSize}` : translog.error });
+    if (!translog.ok) result.valid = false;
+  }
+
+  state.issuer = { chain, result, translog, decision: pinDecision(allTrust(), chain) };
+  state.mode = 'issuer';
+  if (!state.issuerAt && chain.length) state.issuerAt = chain[chain.length - 1].issuedAt;
+  renderIssuerChain();
+}
+
+function renderIssuerChain() {
+  const s = state.issuer;
+  if (!s) return;
+  const { chain, result, decision } = s;
+  const head = chain[chain.length - 1];
+  const stateName = result.valid ? (decision.pinned ? 'verified' : 'unpinned') : 'invalid';
+
+  const verdict = $('verdict');
+  verdict.dataset.state = stateName;
+  $('verdictSeal').innerHTML = sealSvg(stateName);
+  $('verdictBadge').textContent = t(state.lang, `issuer.${stateName}`);
+  $('verdictTitle').textContent = t(state.lang, `issuer.${stateName}Title`);
+  $('verdictSub').textContent = t(state.lang, `issuer.${stateName}Sub`);
+
+  const reason = $('verdictReason');
+  if (!result.valid && result.errors.length) {
+    reason.textContent = `${result.errors[0].name}: ${result.errors[0].detail}`;
+    reason.hidden = false;
+  } else {
+    reason.textContent = '';
+    reason.hidden = true;
+  }
+  $('verdictHints').hidden = true;
+  $('shareLink').hidden = true;
+
+  fillMeta([
+    [t(state.lang, 'meta.issuer'), head.issuer || ''],
+    [t(state.lang, 'issuer.headSequence'), String(head.sequence)],
+    [t(state.lang, 'issuer.headDigest'), shortKey(issuerDigest(head))],
+    [t(state.lang, 'meta.timestamp'), head.issuedAt || ''],
+    [t(state.lang, 'issuer.lineage'), shortKey(issuerDigest(chain[0]))],
+  ]);
+
+  renderIssuerSteps(s);
+  renderIssuerFacts(s);
+  renderIssuerChecks(s);
+  renderIssuerPinRow(s);
+  $('issuerCard').hidden = true;
+  renderTranslogCard(s.translog, 'issuer');
+  document.dispatchEvent(new CustomEvent('sift:verify', { detail: { mode: 'issuer', valid: !!result.valid } }));
+}
+
+function renderIssuerSteps({ chain, result, decision }) {
+  const list = $('steps');
+  list.textContent = '';
+  const head = chain[chain.length - 1];
+
+  // 01 the append-only chain
+  {
+    const { li, head: h } = stepShell(1, 'issuer.step.chain');
+    li.dataset.status = result.valid ? 'ok' : 'bad';
+    h.append(statusChip(result.valid ? 'ok' : 'bad', t(state.lang, result.valid ? 'inspector.pass' : 'inspector.fail')));
+    const body = el('div', 'step-body');
+    body.append(el('p', 'step-hint', t(state.lang, 'issuer.step.chainHint')));
+    body.append(kv([
+      [t(state.lang, 'issuer.statementCount'), String(chain.length)],
+      [t(state.lang, 'issuer.headSequence'), String(head.sequence)],
+      [t(state.lang, 'issuer.headDigest'), shortKey(issuerDigest(head), 18, 12)],
+      [t(state.lang, 'issuer.lineage'), shortKey(issuerDigest(chain[0]), 18, 12)],
+    ]));
+    li.append(body);
+    list.append(li);
+  }
+
+  // 02 Ed25519 over every statement
+  {
+    const { li, head: h } = stepShell(2, 'issuer.step.signatures');
+    li.dataset.status = result.valid ? 'ok' : 'bad';
+    h.append(statusChip(result.valid ? 'ok' : 'bad', t(state.lang, result.valid ? 'inspector.pass' : 'inspector.fail')));
+    const body = el('div', 'step-body');
+    body.append(kv([
+      [t(state.lang, 'issuer.algorithm'), 'Ed25519'],
+      [t(state.lang, 'step.key'), head.signerKey],
+      [t(state.lang, 'meta.fingerprint'), keyFingerprint(head.signerKey) || ''],
+      [t(state.lang, 'step.sig'), shortKey(head.signature || '', 18, 10)],
+    ]));
+    li.append(body);
+    list.append(li);
+  }
+
+  // 03 key history and the user-chosen instant
+  {
+    const { li, head: h } = stepShell(3, 'issuer.step.keys');
+    const atNs = parseRFC3339Nano(state.issuerAt);
+    li.dataset.status = atNs === null ? 'na' : 'ok';
+    h.append(statusChip(atNs === null ? 'na' : 'ok', t(state.lang, atNs === null ? 'inspector.na' : 'inspector.pass')));
+    const body = el('div', 'step-body');
+    body.append(el('p', 'step-hint', t(state.lang, 'issuer.step.keysHint')));
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'at-input';
+    input.value = state.issuerAt;
+    input.setAttribute('aria-label', t(state.lang, 'issuer.atLabel'));
+    input.addEventListener('change', () => {
+      state.issuerAt = input.value;
+      renderIssuerChain();
+    });
+    body.append(input);
+    for (const k of head.keys) {
+      const usable = atNs === null ? null : issuerKeyUsableAt(head, k.key, atNs);
+      const row = el('div', `check ${usable ? 'ok' : 'bad'}`);
+      row.append(
+        el('span', 'mark', usable === null ? '?' : usable ? '✓' : '✗'),
+        el('span', 'name', `${k.status} · ${shortKey(k.key)}`),
+        el('span', 'detail', `${k.notBefore || '…'} → ${k.notAfter || '…'}`),
+      );
+      body.append(row);
+    }
+    li.append(body);
+    list.append(li);
+  }
+
+  // 04 identity pin, separate from chain validity
+  {
+    const { li, head: h } = stepShell(4, 'issuer.step.pin');
+    li.dataset.status = decision.pinned ? 'ok' : 'na';
+    h.append(statusChip(decision.pinned ? 'ok' : 'na', t(state.lang, decision.pinned ? 'inspector.pass' : 'inspector.na')));
+    const body = el('div', 'step-body');
+    body.append(el('p', 'step-hint', t(state.lang, 'issuer.step.pinHint')));
+    body.append(kv([
+      [t(state.lang, 'issuer.check.pin'), t(state.lang, decision.pinned ? 'issuer.yes' : 'issuer.no')],
+      [t(state.lang, 'issuer.matchedBy'), decision.matchedBy || '—'],
+      [t(state.lang, 'issuer.pinReason'), decision.reason || '—'],
+    ]));
+    li.append(body);
+    list.append(li);
+  }
+}
+
+function renderIssuerFacts({ chain, decision }) {
+  $('factsEmpty').hidden = true;
+  $('factsBody').hidden = false;
+  $('histWrap').hidden = true;
+  const head = chain[chain.length - 1];
+  const table = $('factTable');
+  table.textContent = '';
+  const rows = [
+    [t(state.lang, 'meta.issuer'), head.issuer || ''],
+    [t(state.lang, 'issuer.statementCount'), String(chain.length)],
+    [t(state.lang, 'issuer.headSequence'), String(head.sequence)],
+    [t(state.lang, 'issuer.headDigest'), shortKey(issuerDigest(head), 16, 12)],
+    [t(state.lang, 'issuer.lineage'), shortKey(issuerDigest(chain[0]), 16, 12)],
+    [t(state.lang, 'meta.timestamp'), head.issuedAt || ''],
+    [t(state.lang, 'issuer.trustSource'), decision.pinned ? t(state.lang, 'trust.pinned') : t(state.lang, 'issuer.notPinned')],
+  ];
+  for (const [k, v] of rows) {
+    const row = el('div');
+    row.append(el('dt', null, k), el('dd', null, v || '—'));
+    table.append(row);
+  }
+}
+
+function renderIssuerChecks({ result }) {
+  const checks = $('checks');
+  checks.textContent = '';
+  let ok = 0;
+  for (const c of result.checks) {
+    if (c.ok) ok++;
+    const row = el('div', `check ${c.ok ? 'ok' : 'bad'}`);
+    const label = hasKey(state.lang, `issuer.check.${c.name}`) ? t(state.lang, `issuer.check.${c.name}`) : c.name;
+    row.append(el('span', 'mark', c.ok ? '✓' : '✗'), el('span', 'name', label), el('span', 'detail', c.detail));
+    checks.append(row);
+  }
+  $('ledgerSummary').textContent = `${ok} ${t(state.lang, 'inspector.pass')} · ${result.checks.length - ok} ${t(state.lang, 'inspector.fail')}`;
+  const errors = $('errors');
+  errors.textContent = '';
+  for (const e of result.errors) errors.append(el('div', 'error-item', `${e.name}: ${e.detail}`));
+  $('errorsWrap').hidden = result.errors.length === 0;
+  $('warningsWrap').hidden = true;
+}
+
+function renderIssuerPinRow({ chain, decision }) {
+  const pinRow = $('pinRow');
+  pinRow.textContent = '';
+  if (!decision.pinned) {
+    const btn = el('button', 'btn', t(state.lang, 'issuer.pinSession'));
+    btn.type = 'button';
+    btn.addEventListener('click', () => pinChain('session'));
+    const remember = el('button', 'btn ghost', t(state.lang, 'issuer.pinDevice'));
+    remember.type = 'button';
+    remember.addEventListener('click', () => pinChain('remembered'));
+    pinRow.append(btn, remember, el('span', 'pin-note', t(state.lang, 'issuer.pinNote')));
+    pinRow.hidden = false;
+    return;
+  }
+  const source = trustSource(decision.entry);
+  pinRow.append(el('span', 'pin-note', `${t(state.lang, 'trust.pinned')} · ${source === 'none' ? 'session' : t(state.lang, `registry.source.${source}`)} · #${decision.entry?.sequence ?? 0}`));
+  pinRow.hidden = false;
+}
+
+// pinChain records the whole verified chain in the chosen registry layer. The
+// head is authoritative: old entries of this lineage are replaced, never merged.
+async function pinChain(dest) {
+  const s = state.issuer;
+  if (!s) return;
+  const lineage = issuerDigest(s.chain[0]);
+  const shipped = new Set(normalizeTrustStore(state.trustStore).map((e) => e.key));
+  const keep = (e) => shipped.has(e.key) || e.lineage !== lineage;
+  state.sessionPins = state.sessionPins.filter(keep);
+  state.rememberedPins = state.rememberedPins.filter(keep);
+  try {
+    const { store } = await pinTrust(allTrust(), s.chain);
+    const fresh = trustStoreDocument(trustEntries(store).filter((e) => e.lineage === lineage && !shipped.has(e.key))).issuers;
+    if (dest === 'remembered') {
+      state.rememberedPins.push(...fresh);
+      saveRememberedPins();
+    } else {
+      state.sessionPins.push(...fresh);
+    }
+    $('registryNote').textContent = t(state.lang, 'issuer.pinnedNote');
+  } catch (e) {
+    $('registryNote').textContent = e?.message || String(e);
+  }
+  await retrust();
+}
+
+/* ---------------------- issuer & translog inspector ---------------------- */
+
+function renderIssuerCard({ cert }) {
+  const card = $('issuerCard');
+  const body = $('issuerCardBody');
+  if (!card || !body) return;
+  card.hidden = false;
+  body.textContent = '';
+
+  const key = String(cert.public_key || '').toLowerCase();
+  const entry = trustEntries(allTrust()).find((e) => e.key === key) || null;
+  const source = trustSource(entry);
+  const signedAt = parseRFC3339Nano(cert.signed_at || '');
+  const usable = entry && signedAt !== null ? !!lookupTrustAt(allTrust(), key, signedAt) : null;
+  const rows = [
+    [t(state.lang, 'meta.fingerprint'), keyFingerprint(key) || '—'],
+    [t(state.lang, 'facts.key'), key || '—'],
+    [t(state.lang, 'issuer.algorithm'), 'Ed25519'],
+    [t(state.lang, 'issuer.trustSource'), source === 'none' ? t(state.lang, 'issuer.notPinned') : t(state.lang, `registry.source.${source}`)],
+    [
+      t(state.lang, 'issuer.pinnedStatement'),
+      entry?.statement
+        ? `#${entry.sequence ?? 0} · ${entry.status || 'active'} · ${entry.notBefore || '…'} → ${entry.notAfter || '…'}`
+        : t(state.lang, 'issuer.noStatement'),
+    ],
+    [t(state.lang, 'issuer.lineage'), entry?.lineage ? shortKey(entry.lineage) : '—'],
+    [t(state.lang, 'issuer.usableAtSigning'), usable === null ? t(state.lang, 'issuer.na') : t(state.lang, usable ? 'issuer.yes' : 'issuer.no')],
+  ];
+  const dl = el('dl', 'fact-table');
+  for (const [k, v] of rows) {
+    const row = el('div');
+    row.append(el('dt', null, k), el('dd', null, v));
+    dl.append(row);
+  }
+  body.append(dl);
+}
+
+// translogRows renders a bundle verification result: the commitment fields
+// first, then the Merkle path from the leaf to the signed root.
+function translogRows(bundle) {
+  const frag = document.createDocumentFragment();
+  const d = bundle.detail || {};
+  const rows = [
+    [t(state.lang, 'translog.anchor'), `${d.anchor?.kind || '—'}${d.anchor?.id ? ` · ${d.anchor.id}` : ''}`],
+    [t(state.lang, 'translog.leaf'), `${d.leafIndex} / ${d.treeSize}`],
+    [t(state.lang, 'translog.root'), shortKey(d.rootHash, 16, 12)],
+    [t(state.lang, 'translog.inclusion'), t(state.lang, d.inclusionOk ? 'issuer.yes' : 'issuer.no')],
+    [t(state.lang, 'translog.head'), `${t(state.lang, d.treeHeadOk ? 'issuer.yes' : 'issuer.no')} · ${shortKey(d.treeHeadKey)}`],
+    [
+      t(state.lang, 'translog.witness'),
+      d.witness === 'verified' ? t(state.lang, 'translog.witnessVerified') : d.witness === 'absent' ? t(state.lang, 'translog.witnessAbsent') : t(state.lang, 'translog.witnessInvalid'),
+    ],
+  ];
+  const dl = el('dl', 'fact-table');
+  for (const [k, v] of rows) {
+    const row = el('div');
+    row.append(el('dt', null, k), el('dd', null, v));
+    dl.append(row);
+  }
+  frag.append(dl);
+
+  if (!d.logKeyPinned) frag.append(el('p', 'micro-note', t(state.lang, 'translog.tofuNote')));
+  if (d.trace?.length) {
+    frag.append(el('div', 'micro-label', t(state.lang, 'translog.step')));
+    frag.append(el('p', 'micro-note', t(state.lang, 'translog.stepHint')));
+    const list = el('ol', 'merkle-path');
+    for (let i = 0; i < d.trace.length; i++) {
+      const st = d.trace[i];
+      const li = el('li');
+      li.append(
+        el('span', 'merkle-pos', `#${i} ${st.side}`),
+        el('code', 'merkle-hash', shortKey(bytesToHex(st.sibling))),
+        el('span', 'merkle-arrow', '→'),
+        el('code', 'merkle-hash', shortKey(bytesToHex(st.acc))),
+      );
+      list.append(li);
+    }
+    frag.append(list);
+    frag.append(el('p', 'micro-note', `${t(state.lang, 'translog.computedRoot')}: ${shortKey(bytesToHex(d.trace[d.trace.length - 1].acc), 16, 12)}`));
+  }
+  if (!bundle.ok && bundle.error) frag.append(el('div', 'error-item', bundle.error));
+  return frag;
+}
+
+function renderTranslogCard(bundle, kind) {
+  const card = $('translogCard');
+  if (!card) return;
+  if (!bundle || !bundle.detail) {
+    card.hidden = true;
+    card.textContent = '';
+    return;
+  }
+  card.hidden = false;
+  card.textContent = '';
+  const head = el('div', 'card-head');
+  head.append(
+    el('span', 'micro-label', t(state.lang, 'translog.title')),
+    statusChip(bundle.ok ? 'ok' : 'bad', t(state.lang, bundle.ok ? 'translog.verified' : 'translog.unverified')),
+  );
+  card.append(head, translogRows(bundle));
+}
+
 /* ------------------------------ verifying -------------------------------- */
 
 async function verifyNow() {
@@ -15647,6 +16837,15 @@ async function verifyNow() {
 }
 
 async function handlePayload(text) {
+  try {
+    const v = JSON.parse(text);
+    if (looksLikeIssuerChain(v) || looksLikeIssuerProof(v)) {
+      await handleIssuerChain(v);
+      return;
+    }
+  } catch {
+    /* not JSON: the normal payload path explains it */
+  }
   const parsed = parsePayloadText(text);
   if (parsed.error) {
     state.result = { kind: 'error', reason: parsed.error };
@@ -15721,6 +16920,9 @@ async function retrust() {
     state.cert.pinned = !!entry;
     state.cert.trustLabel = entry?.label || '';
     renderCertificate();
+  } else if (state.mode === 'issuer' && state.issuer) {
+    state.issuer.decision = pinDecision(allTrust(), state.issuer.chain);
+    renderIssuerChain();
   } else if (state.bundleText) {
     await verifyNow();
   }
@@ -15842,15 +17044,21 @@ async function handleFiles(fileList) {
         continue;
       }
       const r = await extractAttestation(f.name, bytes);
-      if (r.error && /\.json$/i.test(f.name)) {
+      if (/\.json$/i.test(f.name)) {
         try {
           const v = JSON.parse(new TextDecoder().decode(bytes));
+          // A certificate or issuer artifact is identified by its own shape,
+          // even when the generic extractor thought it saw something else.
           if (looksLikeCertificate(v)) {
             parsed.push({ name: f.name, certificate: v });
             continue;
           }
+          if (looksLikeIssuerChain(v) || looksLikeIssuerProof(v)) {
+            parsed.push({ name: f.name, issuerChain: v });
+            continue;
+          }
         } catch {
-          /* not JSON: keep the extraction error */
+          /* not JSON: keep the extraction result */
         }
       }
       parsed.push({ name: f.name, ...r });
@@ -15873,12 +17081,17 @@ async function handleFiles(fileList) {
     }
   }
 
-  const notes = parsed.map((p) => `${p.name}: ${p.certificate ? 'certificate' : p.error || p.source || 'ok'}`);
+  const notes = parsed.map((p) => `${p.name}: ${p.certificate ? 'certificate' : p.issuerChain ? 'issuer statement' : p.error || p.source || 'ok'}`);
   $('dropNote').textContent = notes.join(' · ');
 
   const certs = parsed.filter((p) => p.certificate);
   if (certs.length) {
     await handleCertificate(certs[certs.length - 1].certificate);
+    return;
+  }
+  const issuers = parsed.filter((p) => p.issuerChain);
+  if (issuers.length) {
+    await handleIssuerChain(issuers[issuers.length - 1].issuerChain);
     return;
   }
 
@@ -16090,6 +17303,20 @@ function selectTab(name) {
 /* -------------------------------- export -------------------------------- */
 
 function downloadVerdict() {
+  if (state.mode === 'issuer' && state.issuer) {
+    const { chain, result, decision, translog } = state.issuer;
+    downloadJson(`sift-issuer-verdict-${issuerDigest(chain[chain.length - 1]).slice(0, 12)}.json`, {
+      format: 'sift-trust-portal-issuer-verdict/v1',
+      generated_at: new Date().toISOString(),
+      pinned: decision.pinned,
+      matched_by: decision.matchedBy,
+      pin_reason: decision.reason,
+      chain,
+      verdict: result,
+      translog: translog || null,
+    });
+    return;
+  }
   if (state.mode === 'cert' && state.cert) {
     const { cert, result, pinned, trustLabel } = state.cert;
     downloadJson(`sift-cert-verdict-${String(cert.certificate_id || 'cert').slice(0, 20)}.json`, {
