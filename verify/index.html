@@ -486,9 +486,85 @@ body {
   .verdict, .section { break-inside: avoid; }
   .dossier { grid-template-columns: 1fr; }
 }
+
+/* ------------------------- additions: a11y + batch ----------------------- */
+
+.skip {
+  position: absolute; left: 12px; top: -48px; z-index: 50;
+  background: var(--ink); color: var(--bg); padding: 7px 12px;
+  font-family: var(--mono); font-size: 11px; border-radius: var(--radius);
+  text-decoration: none;
+}
+.skip:focus { top: 12px; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.verdict-hints { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.hint-item {
+  display: flex; gap: 10px; align-items: baseline; font-size: 12.5px;
+  border-left: 2px solid var(--bad-line); padding: 6px 10px; background: var(--panel-2);
+}
+.hint-check {
+  font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--bad); white-space: nowrap;
+}
+.hint-text { color: var(--muted); }
+
+.batch-table { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.batch-row {
+  display: grid; grid-template-columns: minmax(140px, 1.4fr) 110px minmax(110px, 1fr) 150px 110px;
+  gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line);
+  font-family: var(--mono); font-size: 10.5px; color: var(--ink-2);
+}
+.batch-row.head { color: var(--muted); text-transform: uppercase; font-size: 9px; letter-spacing: 0.1em; }
+.batch-row.clickable { cursor: pointer; }
+.batch-row.clickable:hover { background: var(--panel-2); }
+.batch-file { font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.batch-verdict { font-weight: 800; letter-spacing: 0.06em; }
+.batch-verdict.verified { color: var(--ok); }
+.batch-verdict.unpinned, .batch-verdict.detached-valid { color: var(--warn); }
+.batch-verdict.invalid, .batch-verdict.detached-invalid, .batch-verdict.error { color: var(--bad); }
+.batch-digest { color: var(--muted); }
+
+.diff-table { display: flex; flex-direction: column; border-top: 1px solid var(--line); margin-top: 4px; }
+.diff-row {
+  display: grid; grid-template-columns: minmax(130px, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr);
+  gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line);
+  font-family: var(--mono); font-size: 10.5px; align-items: baseline;
+}
+.diff-row.head { color: var(--muted); text-transform: uppercase; font-size: 9px; letter-spacing: 0.1em; }
+.diff-row.same { color: var(--muted); display: block; }
+.diff-path { color: var(--ink); font-weight: 700; word-break: break-all; }
+.diff-before { color: var(--bad); word-break: break-all; }
+.diff-after { color: var(--ok); word-break: break-all; }
+
+.registry-list { display: flex; flex-direction: column; border-top: 1px solid var(--line); margin-bottom: 16px; }
+.registry-row {
+  display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line);
+  font-family: var(--mono); font-size: 11px; min-width: 0;
+}
+.registry-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.registry-label { color: var(--ink); font-weight: 700; }
+.registry-key { color: var(--muted); font-size: 10px; word-break: break-all; }
+.registry-source {
+  font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; padding: 2px 6px;
+  border: 1px solid var(--line); border-radius: 3px; color: var(--muted); white-space: nowrap;
+}
+.registry-source.shipped { color: var(--ok); border-color: var(--ok-line); }
+.registry-source.session { color: var(--warn); border-color: var(--warn-line); }
+.registry-source.remembered { color: var(--accent); border-color: var(--accent); }
+.registry-empty { padding: 12px 0; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+@media (max-width: 760px) {
+  .batch-row { grid-template-columns: 1fr 90px; }
+  .batch-row .batch-issuer, .batch-row .batch-digest, .batch-row .batch-checks { display: none; }
+  .batch-row.head span:nth-child(n + 3) { display: none; }
+  .diff-row { grid-template-columns: 1fr; gap: 2px; }
+}
 </style>
 </head>
 <body>
+<a class="skip" href="#main" data-i18n="a11y.skip">Skip to content</a>
 <div class="app">
 
   <header class="masthead">
@@ -506,6 +582,7 @@ body {
     </div>
   </header>
 
+  <main id="main">
   <section class="hero">
     <div class="hero-kicker">
       <span class="pulse" aria-hidden="true"></span>
@@ -526,6 +603,7 @@ body {
       <h2 class="verdict-title" id="verdictTitle" data-i18n="verdict.awaitingTitle">No certificate loaded</h2>
       <p class="verdict-sub" id="verdictSub" data-i18n="verdict.awaitingSub">Scan a QR code, drop a certificate file, or load the sample to see the proof pipeline.</p>
       <div class="verdict-reason" id="verdictReason" hidden></div>
+      <div class="verdict-hints" id="verdictHints" hidden></div>
       <dl class="verdict-meta" id="verdictMeta"></dl>
     </div>
   </section>
@@ -570,9 +648,10 @@ body {
         <span class="drop-glyph" aria-hidden="true">↓</span>
         <span class="drop-label" data-i18n="drop.choose">Choose files</span>
         <span class="drop-sub" data-i18n="drop.samples">Raw request log (.jsonl, optional)</span>
-        <input id="fileInput" type="file" multiple accept=".json,.jsonl,.html,.htm,.pdf,application/json,application/pdf,text/html">
+        <input id="fileInput" type="file" multiple accept=".json,.jsonl,.html,.htm,.pdf,image/*,application/json,application/pdf,text/html">
       </div>
       <div class="micro-note" id="dropNote"></div>
+      <div class="micro-note" data-i18n="drop.pasteHint">Drop files anywhere on this page, or paste a certificate or URL with Ctrl/Cmd+V.</div>
     </div>
 
     <div class="tab-panel hidden" id="panelDemo" role="tabpanel" aria-labelledby="tabDemo">
@@ -588,6 +667,16 @@ body {
         <label class="toggle-label" for="tamperToggle" data-i18n="demo.tamper">Simulate tampering (modify 1 byte)</label>
       </div>
       <div class="micro-note" id="demoNote"></div>
+    </div>
+
+    <div id="batchWrap" hidden>
+      <div class="micro-label" data-i18n="batch.title">Batch results</div>
+      <div class="batch-table" id="batchTable"></div>
+      <div id="diffWrap" hidden>
+        <div class="micro-label" data-i18n="batch.diff">Differences between the two bundles</div>
+        <div class="diff-table" id="diffTable"></div>
+        <p class="micro-note" id="diffNote"></p>
+      </div>
     </div>
   </section>
 
@@ -611,7 +700,11 @@ body {
             <div class="hist-axis" id="histAxis"></div>
             <p class="micro-note" data-i18n="facts.histogramHint">Merged from the workers' signed histograms; the markers are the published p50/p95/p99.</p>
           </div>
-          <button class="btn ghost" id="downloadVerdict" type="button" data-i18n="facts.download">Download verdict JSON</button>
+          <div class="btn-row">
+            <button class="btn ghost" id="downloadVerdict" type="button" data-i18n="facts.download">Download verdict JSON</button>
+            <button class="btn ghost" id="shareLink" type="button" data-i18n="facts.share">Copy proof link</button>
+          </div>
+          <div class="micro-note" id="shareNote"></div>
         </div>
       </aside>
     </div>
@@ -635,6 +728,23 @@ body {
     <div class="pin-row" id="pinRow" hidden></div>
   </section>
 
+  <section class="section" id="registrySection">
+    <div class="section-head">
+      <span class="section-num">04</span>
+      <h2 data-i18n="section.registry">Trust registry</h2>
+      <span class="rule" aria-hidden="true"></span>
+    </div>
+    <p class="panel-hint" data-i18n="registry.hint">A signature proves internal consistency, not identity. An issuer is only trusted when its key is in this registry: the shipped list, pins kept for this session, and pins you explicitly remember on this device.</p>
+    <div class="registry-list" id="registryList"></div>
+    <div class="btn-row">
+      <button class="btn" id="importTrust" type="button" data-i18n="registry.import">Import trust store</button>
+      <input id="trustInput" type="file" accept=".json,application/json" hidden>
+      <button class="btn ghost" id="exportTrust" type="button" data-i18n="registry.export">Export trust store</button>
+    </div>
+    <div class="micro-note" id="registryNote"></div>
+  </section>
+  </main>
+
   <footer class="colophon">
     <div class="colophon-grid">
       <div>
@@ -652,7 +762,7 @@ body {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>a3c30f7e42622f990e6efc8ae25ad81c7e6d66260f96f1ec742a92c40a0a975d</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>fcbb0d1975975acbdf22fec5e3a7d10e32daf026de68082ca1936cac62a2829d</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>2fb57653ed75c8e8d26d8add407de8327d60e01d477512827f05cef982693323</code></span>
     </div>
   </footer>
 
@@ -12791,6 +12901,111 @@ export function keyFingerprint(keyHex) {
 }
 
 /* ------------------------------------------------------------------------- */
+/* comparing two certificates                                                 */
+/* ------------------------------------------------------------------------- */
+
+function jsonType(v) {
+  if (v === null) return 'null';
+  if (Array.isArray(v)) return 'array';
+  return typeof v; // bigint for every JSON integer (parseJSONStrict)
+}
+
+function showValue(v, max = 180) {
+  if (v === undefined) return '(absent)';
+  let s;
+  if (typeof v === 'bigint') s = v.toString();
+  else if (typeof v === 'string') s = JSON.stringify(v);
+  else s = JSON.stringify(v, (k, x) => (typeof x === 'bigint' ? x.toString() : x));
+  s = String(s);
+  return s.length > max ? `${s.slice(0, max)}…` : s;
+}
+
+// diffBundles walks two bundles and reports every leaf that differs, with its
+// JSON path. It is display-only: the verdicts of both bundles come from
+// verifyBundle, this just explains what changed between two signed documents.
+export function diffBundles(referenceText, candidateText, limit = 100) {
+  let a;
+  let b;
+  try {
+    a = parseJSONStrict(String(referenceText));
+  } catch (e) {
+    return { ok: false, error: `reference bundle is not valid JSON: ${e.message}` };
+  }
+  try {
+    b = parseJSONStrict(String(candidateText));
+  } catch (e) {
+    return { ok: false, error: `candidate bundle is not valid JSON: ${e.message}` };
+  }
+
+  const changes = [];
+  let truncated = false;
+  const push = (path, before, after) => {
+    if (changes.length >= limit) {
+      truncated = true;
+      return;
+    }
+    changes.push({ path: path || '(root)', before: showValue(before), after: showValue(after) });
+  };
+  const walk = (x, y, path) => {
+    if (changes.length >= limit) {
+      truncated = true;
+      return;
+    }
+    const tx = jsonType(x);
+    const ty = jsonType(y);
+    if (tx !== ty) {
+      push(path, x, y);
+      return;
+    }
+    if (tx === 'array') {
+      const n = Math.max(x.length, y.length);
+      for (let i = 0; i < n; i++) walk(x[i], y[i], `${path}[${i}]`);
+      return;
+    }
+    if (tx === 'object') {
+      const keys = new Set([...Object.keys(x), ...Object.keys(y)]);
+      for (const k of [...keys].sort()) walk(x[k], y[k], path ? `${path}.${k}` : k);
+      return;
+    }
+    if (x !== y) push(path, x, y);
+  };
+  walk(a, b, '');
+
+  return {
+    ok: true,
+    same: changes.length === 0,
+    digestA: digestOf(referenceText),
+    digestB: digestOf(candidateText),
+    changes,
+    truncated,
+  };
+}
+
+/* ------------------------------------------------------------------------- */
+/* trust registry                                                             */
+/* ------------------------------------------------------------------------- */
+
+// mergeTrustStores folds several sift-trust/v1 documents into one, keeping the
+// first non-empty label for a key. Exact key equality is the identity.
+export function mergeTrustStores(...stores) {
+  const byKey = new Map();
+  for (const store of stores) {
+    for (const entry of normalizeTrustStore(store)) {
+      const prev = byKey.get(entry.key);
+      if (!prev) byKey.set(entry.key, { ...entry });
+      else if (!prev.label && entry.label) prev.label = entry.label;
+    }
+  }
+  return { format: TRUST_FORMAT, issuers: [...byKey.values()] };
+}
+
+export function removeTrustedIssuer(store, key) {
+  const k = String(key || '').trim().toLowerCase();
+  const merged = mergeTrustStores(store);
+  return { format: TRUST_FORMAT, issuers: merged.issuers.filter((e) => e.key !== k) };
+}
+
+/* ------------------------------------------------------------------------- */
 /* verdicts                                                                   */
 /* ------------------------------------------------------------------------- */
 
@@ -12944,6 +13159,7 @@ export const STRINGS = {
     'app.offline': 'works offline',
     'app.standards': 'RFC 6962 · RFC 8032 · canonical JSON',
     'app.theme': 'Toggle theme',
+    'a11y.skip': 'Skip to content',
     'app.lang': 'Language',
 
     'verdict.awaiting': 'AWAITING EVIDENCE',
@@ -12985,6 +13201,7 @@ export const STRINGS = {
     'section.intake': 'Evidence intake',
     'section.pipeline': 'Proof pipeline',
     'section.ledger': 'Check ledger',
+    'section.registry': 'Trust registry',
     'tabs.scan': 'Scan / link',
     'tabs.file': 'Certificate file',
     'tabs.demo': 'Demo',
@@ -12999,11 +13216,14 @@ export const STRINGS = {
     'qr.cameraError': 'Camera unavailable',
     'qr.noDecoder': 'This browser has neither BarcodeDetector nor the bundled jsQR decoder.',
     'qr.decoded': 'QR decoded',
+    'qr.noCodeInImage': 'No QR code found in the image',
 
     'drop.title': 'Drop a certificate',
     'drop.hint': 'VPMP bundle (.json), certificate (.html) or signed PDF. The embedded attestation is extracted locally.',
     'drop.choose': 'Choose files',
     'drop.samples': 'Raw request log (.jsonl, optional)',
+    'drop.pasteHint': 'Drop files anywhere on this page, or paste a certificate or URL with Ctrl/Cmd+V.',
+    'drop.tooBig': 'File exceeds the 64 MiB limit',
     'drop.reading': 'Reading…',
     'drop.badFile': 'Could not read the file',
 
@@ -13014,10 +13234,28 @@ export const STRINGS = {
     'demo.restore': 'Restore original',
     'demo.tamperedNote': 'Tampered byte:',
 
+    'batch.title': 'Batch results',
+    'batch.diff': 'Differences between the two bundles',
+    'batch.file': 'File',
+    'batch.verdict': 'Verdict',
+    'batch.issuer': 'Issuer',
+    'batch.digest': 'Digest',
+    'batch.checks': 'Checks run / failed',
+    'batch.path': 'Path',
+    'batch.before': 'Reference',
+    'batch.after': 'Candidate',
+    'batch.noDiff': 'The two bundles are identical.',
+    'batch.truncated': 'difference list truncated',
+    'share.noBundle': 'Nothing to share yet: load or verify a certificate first.',
+    'share.tooLong': 'The payload is too large for a share link',
+    'share.copied': 'Proof link copied',
+    'share.chars': 'chars',
+
     'facts.empty': 'No verified certificate yet.',
     'facts.latency': 'Committed latency distribution',
     'facts.histogramHint': "Merged from the workers' signed histograms; the markers are the published p50/p95/p99.",
     'facts.download': 'Download verdict JSON',
+    'facts.share': 'Copy proof link',
     'facts.key': 'Public key',
     'facts.profile': 'Load profile',
     'facts.duration': 'Run duration',
@@ -13064,7 +13302,20 @@ export const STRINGS = {
 
     'trust.pin': 'Pin this issuer for this session',
     'trust.pinned': 'Pinned',
+    'trust.remember': 'Remember on this device',
     'trust.sessionNote': 'Session-only pin: it disappears when the page is reloaded and is never written to disk.',
+    'registry.hint': 'A signature proves internal consistency, not identity. An issuer is only trusted when its key is in this registry: the shipped list, pins kept for this session, and pins you explicitly remember on this device.',
+    'registry.empty': 'The registry is empty: every valid signature will be shown as UNPINNED.',
+    'registry.unlabelled': 'Unlabelled key',
+    'registry.remove': 'Remove',
+    'registry.source.shipped': 'Shipped',
+    'registry.source.remembered': 'Remembered',
+    'registry.source.session': 'Session',
+    'registry.badFormat': 'Not a sift-trust/v1 document',
+    'registry.imported': 'Imported',
+    'registry.exported': 'Trust store exported.',
+    'registry.import': 'Import trust store',
+    'registry.export': 'Export trust store',
     'trust.registry': 'Trust registry',
 
     'checks.bundle-json': 'Bundle is valid JSON',
@@ -13086,6 +13337,21 @@ export const STRINGS = {
     'checks.integrity': 'Pacing bookkeeping holds',
     'checks.samples-limit': 'Sample count within limit',
 
+    'hint.bundleJson': 'This file is not valid JSON. If it came from a certificate, the attestation was probably cut or re-encoded.',
+    'hint.format': 'The document does not declare vpmp/v1, so it is not a Sift evidence bundle.',
+    'hint.schema': 'The bundle is malformed or its internal cross-sums disagree. It may have been edited by hand.',
+    'hint.signature': 'The Ed25519 signature does not verify: at least one byte of the signed content changed after the issuer signed it, or the issuer key is not the one that signed it.',
+    'hint.workerId': 'Two workers share an id, so the bundle is ambiguous.',
+    'hint.samplesLoad': 'The raw request log is malformed (bad record, repeated sequence number, or a line over the size limit).',
+    'hint.workerSchema': 'A worker entry is missing fields the verifier needs.',
+    'hint.commitSignature': 'A worker Merkle commitment is not signed by that worker key.',
+    'hint.proofs': 'A request record is not included in the Merkle tree its worker signed: the log does not match the commitment.',
+    'hint.workerAggregate': "A worker's published statistics do not match the raw records.",
+    'hint.percentiles': 'The run summary does not match the percentiles recomputed from the records.',
+    'hint.rate': 'The claimed request rate contradicts the sample count and duration.',
+    'hint.integrity': 'The pacing bookkeeping is inconsistent with the measured run.',
+    'hint.samplesLimit': "The log is larger than the verifier's record limit.",
+
     'footer.offline': 'This page makes no network requests. Verification uses the browser\'s own SHA-256 and Ed25519 via Web Crypto.',
     'footer.honesty': 'Honesty limits:',
     'footer.honestyBody': 'A valid bundle proves the numbers are the measured ones and that nothing changed after signing. It does not prove the system under test is fast, that the load profile matches production, or that the issuer is who it claims to be unless its key is pinned in your trust registry.',
@@ -13103,6 +13369,7 @@ export const STRINGS = {
     'app.offline': 'oflayn ishlaydi',
     'app.standards': 'RFC 6962 · RFC 8032 · kanonik JSON',
     'app.theme': 'Mavzuni almashtirish',
+    'a11y.skip': 'Mazmunga o\'tish',
     'app.lang': 'Til',
 
     'verdict.awaiting': 'DALIL KUTILMOQDA',
@@ -13144,6 +13411,7 @@ export const STRINGS = {
     'section.intake': 'Dalillarni qabul qilish',
     'section.pipeline': 'Isbot quvuri',
     'section.ledger': 'Tekshiruvlar daftari',
+    'section.registry': 'Ishonch reyestri',
     'tabs.scan': 'Skan / havola',
     'tabs.file': 'Sertifikat fayli',
     'tabs.demo': 'Demo',
@@ -13158,11 +13426,14 @@ export const STRINGS = {
     'qr.cameraError': 'Kamera mavjud emas',
     'qr.noDecoder': 'Bu brauzerda na BarcodeDetector, na ichki jsQR dekoderi bor.',
     'qr.decoded': 'QR o\'qildi',
+    'qr.noCodeInImage': 'Rasmda QR kod topilmadi',
 
     'drop.title': 'Sertifikatni tashlang',
     'drop.hint': 'VPMP bundle (.json), sertifikat (.html) yoki imzolangan PDF. Ichki attestatsiya mahalliy ajratib olinadi.',
     'drop.choose': 'Fayl tanlash',
     'drop.samples': 'Xom so\'rovlar jurnali (.jsonl, ixtiyoriy)',
+    'drop.pasteHint': 'Fayllarni sahifaning istalgan joyiga tashlang yoki sertifikat/URL ni Ctrl/Cmd+V bilan joylang.',
+    'drop.tooBig': 'Fayl 64 MiB limitidan katta',
     'drop.reading': 'O\'qilmoqda…',
     'drop.badFile': 'Faylni o\'qib bo\'lmadi',
 
@@ -13173,10 +13444,28 @@ export const STRINGS = {
     'demo.restore': 'Asl holatni tiklash',
     'demo.tamperedNote': 'O\'zgartirilgan bayt:',
 
+    'batch.title': 'Batch natijalar',
+    'batch.diff': 'Ikki bundle o\'rtasidagi farqlar',
+    'batch.file': 'Fayl',
+    'batch.verdict': 'Verdikt',
+    'batch.issuer': 'Issuer',
+    'batch.digest': 'Digest',
+    'batch.checks': 'Tekshiruvlar / xatolar',
+    'batch.path': 'Yo\'l',
+    'batch.before': 'Etalon',
+    'batch.after': 'Nomzod',
+    'batch.noDiff': 'Ikki bundle bir xil.',
+    'batch.truncated': 'farqlar ro\'yxati qisqartirilgan',
+    'share.noBundle': 'Hozircha ulashadigan narsa yo\'q: avval sertifikat yuklang yoki tekshiring.',
+    'share.tooLong': 'Payload havola uchun juda katta',
+    'share.copied': 'Proof-havola nusxalandi',
+    'share.chars': 'belgi',
+
     'facts.empty': 'Hali tasdiqlangan sertifikat yo\'q.',
     'facts.latency': 'Majburiyatlangan kechikish taqsimoti',
     'facts.histogramHint': 'Ishchilarning imzolangan gistogrammalaridan birlashtirilgan; belgilar e\'lon qilingan p50/p95/p99.',
     'facts.download': 'Verdikt JSON yuklab olish',
+    'facts.share': 'Proof-havolani nusxalash',
     'facts.key': 'Ochiq kalit',
     'facts.profile': 'Yuk profili',
     'facts.duration': 'Yugurish davomiyligi',
@@ -13223,7 +13512,20 @@ export const STRINGS = {
 
     'trust.pin': 'Bu issuer\'ni shu sessiya uchun mahkamlash',
     'trust.pinned': 'Mahkamlangan',
+    'trust.remember': 'Shu qurilmada eslab qolish',
     'trust.sessionNote': 'Faqat sessiya uchun: sahifa yangilanganda yo\'qoladi va diskka yozilmaydi.',
+    'registry.hint': 'Imzo ichki izchillikni isbotlaydi, shaxsni emas. Issuer faqat kaliti shu reyestrda bo\'lganda ishonchli hisoblanadi: yuklangan ro\'yxat, shu sessiya uchun mahkamlanganlar va shu qurilmada eslab qolinganlar.',
+    'registry.empty': 'Reyestr bo\'sh: har qanday haqiqiy imzo MAHALLANMAGAN deb ko\'rsatiladi.',
+    'registry.unlabelled': 'Nomsiz kalit',
+    'registry.remove': 'Olib tashlash',
+    'registry.source.shipped': 'Yuklangan',
+    'registry.source.remembered': 'Eslab qolingan',
+    'registry.source.session': 'Sessiya',
+    'registry.badFormat': 'sift-trust/v1 hujjati emas',
+    'registry.imported': 'Import qilindi',
+    'registry.exported': 'Ishonch reyestri eksport qilindi.',
+    'registry.import': 'Ishonch reyestrini import qilish',
+    'registry.export': 'Ishonch reyestrini eksport qilish',
     'trust.registry': 'Ishonch reyestri',
 
     'checks.bundle-json': 'Bundle haqiqiy JSON',
@@ -13244,6 +13546,21 @@ export const STRINGS = {
     'checks.rate-identity': 'Tezlik ayniyati saqlanadi',
     'checks.integrity': 'Pacing hisobi saqlanadi',
     'checks.samples-limit': 'Namunalar soni limit ichida',
+
+    'hint.bundleJson': 'Bu fayl haqiqiy JSON emas. Agar sertifikatdan olingan bo\'lsa, attestatsiya kesilgan yoki qayta kodlangan bo\'lishi mumkin.',
+    'hint.format': 'Hujjat vpmp/v1 ekanini e\'lon qilmaydi, demak bu Sift dalil bundle\'i emas.',
+    'hint.schema': 'Bundle buzuq yoki ichki yig\'indilari mos emas. Qo\'lda tahrirlangan bo\'lishi mumkin.',
+    'hint.signature': 'Ed25519 imzo tasdiqlanmadi: issuer imzolagandan keyin imzolangan mazmunning kamida bitta bayti o\'zgargan yoki kalit imzolagan kalit emas.',
+    'hint.workerId': 'Ikki ishchi bir xil id bilan, bundle noaniq.',
+    'hint.samplesLoad': 'Xom so\'rovlar jurnali buzuq (yaroqsiz yozuv, takroriy seq yoki limitdan katta qator).',
+    'hint.workerSchema': 'Ishchi yozuvida verifier uchun kerakli maydonlar yetishmaydi.',
+    'hint.commitSignature': 'Ishchining Merkle majburiyati o\'sha ishchining kaliti bilan imzolanmagan.',
+    'hint.proofs': 'So\'rov yozuvi ishchi imzolagan Merkle daraxtiga kirmagan: jurnal majburiyatga mos emas.',
+    'hint.workerAggregate': 'Ishchining e\'lon qilingan statistikasi xom yozuvlarga mos emas.',
+    'hint.percentiles': 'Umumiy xulosa yozuvlardan qayta hisoblangan foizillarga mos emas.',
+    'hint.rate': 'Da\'vo qilingan so\'rov tezligi namunalar soni va davomiylikka zid.',
+    'hint.integrity': 'Pacing hisobi o\'lchangan yugurishga mos emas.',
+    'hint.samplesLimit': 'Jurnal verifier\'ning yozuv limitidan katta.',
 
     'footer.offline': 'Bu sahifa hech qanday tarmoq so\'rovi yubormaydi. Tekshiruv brauzerning o\'z SHA-256 va Ed25519 (Web Crypto) imkoniyatlari bilan bajariladi.',
     'footer.honesty': 'Halollik chegaralari:',
@@ -13269,6 +13586,9 @@ export function t(lang, key) {
 
 const $ = (id) => document.getElementById(id);
 
+const MAX_FILE_BYTES = 64 * 1024 * 1024;
+const LS_PINS = 'sift-trust-pins';
+
 const state = {
   lang: 'en',
   bundleText: null,
@@ -13278,7 +13598,9 @@ const state = {
   originalBundle: null,
   originalDigest: '',
   sessionPins: [],
+  rememberedPins: [],
   trustStore: { format: 'sift-trust/v1', issuers: [] },
+  batch: [],
   stream: null,
   scanFrame: 0,
   lastDurationMs: 0,
@@ -13329,12 +13651,29 @@ function readEmbedded(id) {
   return node ? node.textContent : '';
 }
 
-function mergedTrust() {
-  return { format: 'sift-trust/v1', issuers: [...state.trustStore.issuers, ...state.sessionPins] };
+function allTrust() {
+  return mergeTrustStores(
+    state.trustStore,
+    { format: 'sift-trust/v1', issuers: state.rememberedPins },
+    { format: 'sift-trust/v1', issuers: state.sessionPins },
+  );
 }
 
 function hasKey(lang, key) {
   return t(lang, key) !== key;
+}
+
+function downloadJson(name, value) {
+  const text = JSON.stringify(value, (k, v) => (typeof v === 'bigint' ? v.toString() : v), 2);
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /* ------------------------------- i18n ----------------------------------- */
@@ -13353,6 +13692,13 @@ function applyI18n() {
     b.setAttribute('aria-pressed', b.dataset.lang === state.lang ? 'true' : 'false');
   }
   $('themeToggle').title = t(state.lang, 'app.theme');
+}
+
+function rerenderAll() {
+  applyI18n();
+  render(state.result);
+  renderRegistry();
+  renderBatch();
 }
 
 /* -------------------------------- seal ---------------------------------- */
@@ -13398,6 +13744,27 @@ function sealSvg(kind) {
 
 /* ------------------------------- render --------------------------------- */
 
+const FAILURE_HINTS = {
+  'bundle-json': 'hint.bundleJson',
+  format: 'hint.format',
+  'bundle-schema': 'hint.schema',
+  'bundle-signature': 'hint.signature',
+  'worker-id': 'hint.workerId',
+  'samples-load': 'hint.samplesLoad',
+  'worker-schema': 'hint.workerSchema',
+  'commit-signature': 'hint.commitSignature',
+  proofs: 'hint.proofs',
+  'worker-aggregate': 'hint.workerAggregate',
+  'aggregate-percentiles': 'hint.percentiles',
+  'aggregate-ci': 'hint.percentiles',
+  'aggregate-count': 'hint.percentiles',
+  'aggregate-rate': 'hint.percentiles',
+  'aggregate-sum': 'hint.percentiles',
+  'rate-identity': 'hint.rate',
+  integrity: 'hint.integrity',
+  'samples-limit': 'hint.samplesLimit',
+};
+
 function render(r) {
   const verdict = $('verdict');
   const kind = r?.kind || '';
@@ -13420,8 +13787,25 @@ function render(r) {
     reason.hidden = true;
   }
 
+  renderHints(r);
   renderMeta(r);
   renderInspector(r);
+}
+
+function renderHints(r) {
+  const box = $('verdictHints');
+  box.textContent = '';
+  const errs = r?.report?.errors || [];
+  const seen = new Set();
+  for (const e of errs) {
+    const key = FAILURE_HINTS[e.check];
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const item = el('div', 'hint-item');
+    item.append(el('span', 'hint-check', e.check), el('span', 'hint-text', t(state.lang, key)));
+    box.append(item);
+  }
+  box.hidden = box.children.length === 0;
 }
 
 function metaEntries(r) {
@@ -13641,13 +14025,17 @@ function renderInspector(r) {
   const pinRow = $('pinRow');
   pinRow.textContent = '';
   const issuerKey = r.issuer?.key || '';
-  if (issuerKey && r.kind === 'unpinned') {
+  const known = allTrust().issuers.some((x) => x.key === issuerKey);
+  if (issuerKey && !known) {
     const btn = el('button', 'btn', t(state.lang, 'trust.pin'));
     btn.type = 'button';
     btn.addEventListener('click', () => pinIssuer(issuerKey, r.issuer?.label));
-    pinRow.append(btn, el('span', 'pin-note', t(state.lang, 'trust.sessionNote')));
+    const remember = el('button', 'btn ghost', t(state.lang, 'trust.remember'));
+    remember.type = 'button';
+    remember.addEventListener('click', () => rememberIssuer(issuerKey, r.issuer?.label));
+    pinRow.append(btn, remember, el('span', 'pin-note', t(state.lang, 'trust.sessionNote')));
     pinRow.hidden = false;
-  } else if (issuerKey && r.pinned) {
+  } else if (issuerKey && known) {
     pinRow.append(el('span', 'pin-note', `${t(state.lang, 'trust.pinned')} · ${r.issuer?.label || shortKey(r.issuer?.fingerprint)}`));
     pinRow.hidden = false;
   } else {
@@ -13684,7 +14072,6 @@ function factRows(r) {
   }
   if (state.lastDurationMs) rows.push([t(state.lang, 'meta.verifyTime'), `${state.lastDurationMs.toFixed(1)} ms`]);
 
-  // The tamper demo: show both real digests, not just the failure.
   if (r.kind === 'invalid' && state.originalBundle && state.originalBundle !== state.bundleText) {
     const before = state.originalDigest || digestOf(state.originalBundle);
     const after = r.report?.bundle_digest || '';
@@ -13740,12 +14127,7 @@ function renderHistogram(r) {
     hist.append(bar);
   }
 
-  const marks = [
-    ['p50', agg.p50],
-    ['p95', agg.p95],
-    ['p99', agg.p99],
-  ];
-  for (const [name, value] of marks) {
+  for (const [name, value] of [['p50', agg.p50], ['p95', agg.p95], ['p99', agg.p99]]) {
     if (!value || maxUpper === 0n) continue;
     const pct = Number((BigInt(value) * 100n) / maxUpper);
     const marker = el('span', 'marker');
@@ -13763,13 +14145,18 @@ function renderHistogram(r) {
 
 async function verifyNow() {
   if (!state.bundleText) return;
+  $('verdict').setAttribute('aria-busy', 'true');
   const started = performance.now();
-  state.result = await evaluate({
-    bundleText: state.bundleText,
-    samplesText: state.samplesText,
-    trustStore: mergedTrust(),
-  });
-  state.lastDurationMs = performance.now() - started;
+  try {
+    state.result = await evaluate({
+      bundleText: state.bundleText,
+      samplesText: state.samplesText,
+      trustStore: allTrust(),
+    });
+  } finally {
+    state.lastDurationMs = performance.now() - started;
+    $('verdict').removeAttribute('aria-busy');
+  }
   render(state.result);
 }
 
@@ -13781,7 +14168,7 @@ async function handlePayload(text) {
     return;
   }
   if (parsed.detached) {
-    state.result = await evaluateDetached({ ...parsed.detached, trustStore: mergedTrust() });
+    state.result = await evaluateDetached({ ...parsed.detached, trustStore: allTrust() });
     render(state.result);
     return;
   }
@@ -13789,9 +14176,30 @@ async function handlePayload(text) {
   state.samplesText = parsed.samplesText;
   state.originalBundle = parsed.bundleText;
   state.originalDigest = digestOf(parsed.bundleText);
+  state.batch = [];
+  renderBatch();
   $('tamperToggle').checked = false;
   $('demoNote').textContent = '';
   await verifyNow();
+}
+
+/* --------------------------------- trust -------------------------------- */
+
+function loadRememberedPins() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_PINS) || '[]');
+    return Array.isArray(raw) ? raw.filter((p) => p && /^[0-9a-f]{64}$/i.test(String(p.key || ''))) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRememberedPins() {
+  try {
+    localStorage.setItem(LS_PINS, JSON.stringify(state.rememberedPins));
+  } catch {
+    /* storage is optional */
+  }
 }
 
 async function pinIssuer(key, label) {
@@ -13799,53 +14207,280 @@ async function pinIssuer(key, label) {
     state.sessionPins.push({ key, label: label || 'Session pin', added_at: new Date().toISOString() });
   }
   await verifyNow();
+  renderRegistry();
+  await refreshBatch();
+}
+
+async function rememberIssuer(key, label) {
+  if (!state.rememberedPins.some((p) => p.key === key)) {
+    state.rememberedPins.push({ key, label: label || 'Remembered pin', added_at: new Date().toISOString() });
+    saveRememberedPins();
+  }
+  await verifyNow();
+  renderRegistry();
+  await refreshBatch();
+}
+
+async function removePin(key, source) {
+  if (source === 'session') state.sessionPins = state.sessionPins.filter((p) => p.key !== key);
+  if (source === 'remembered') {
+    state.rememberedPins = state.rememberedPins.filter((p) => p.key !== key);
+    saveRememberedPins();
+  }
+  await verifyNow();
+  renderRegistry();
+  await refreshBatch();
+}
+
+function renderRegistry() {
+  const list = $('registryList');
+  list.textContent = '';
+  const rows = [
+    ...normalizeTrustStore(state.trustStore).map((e) => ({ ...e, source: 'shipped' })),
+    ...state.rememberedPins.map((e) => ({ ...e, source: 'remembered' })),
+    ...state.sessionPins.map((e) => ({ ...e, source: 'session' })),
+  ];
+  if (!rows.length) {
+    list.append(el('div', 'registry-empty', t(state.lang, 'registry.empty')));
+    return;
+  }
+  for (const e of rows) {
+    const row = el('div', 'registry-row');
+    const main = el('div', 'registry-main');
+    main.append(el('span', 'registry-label', e.label || t(state.lang, 'registry.unlabelled')), el('code', 'registry-key', keyFingerprint(e.key) || shortKey(e.key)));
+    row.append(main, el('span', `registry-source ${e.source}`, t(state.lang, `registry.source.${e.source}`)));
+    if (e.source !== 'shipped') {
+      const rm = el('button', 'copy-btn', t(state.lang, 'registry.remove'));
+      rm.type = 'button';
+      rm.addEventListener('click', () => removePin(e.key, e.source));
+      row.append(rm);
+    }
+    list.append(row);
+  }
+}
+
+function importTrustStore() {
+  const input = $('trustInput');
+  const f = input.files?.[0];
+  if (!f) return;
+  f.text()
+    .then((text) => {
+      const doc = JSON.parse(text);
+      if (!doc || doc.format !== 'sift-trust/v1' || !Array.isArray(doc.issuers)) {
+        throw new Error(t(state.lang, 'registry.badFormat'));
+      }
+      const merged = mergeTrustStores({ format: 'sift-trust/v1', issuers: state.sessionPins }, doc);
+      const shipped = new Set(normalizeTrustStore(state.trustStore).map((e) => e.key));
+      state.sessionPins = merged.issuers.filter((e) => !shipped.has(e.key));
+      $('registryNote').textContent = `${t(state.lang, 'registry.imported')} ${f.name} (${doc.issuers.length})`;
+      renderRegistry();
+      verifyNow();
+      refreshBatch();
+    })
+    .catch((e) => {
+      $('registryNote').textContent = `${f.name}: ${e.message}`;
+    })
+    .finally(() => {
+      input.value = '';
+    });
 }
 
 /* -------------------------------- files --------------------------------- */
 
+function isImage(name, mime) {
+  return String(mime || '').startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(name);
+}
+
+async function decodeQrImage(bytes, mime) {
+  const blob = new Blob([bytes], { type: mime || 'image/png' });
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(blob);
+  } catch {
+    return null;
+  }
+  try {
+    if ('BarcodeDetector' in window) {
+      try {
+        const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+        const codes = await det.detect(bitmap);
+        if (codes.length) return codes[0].rawValue;
+      } catch {
+        /* fall through to jsQR */
+      }
+    }
+    if (typeof window.jsQR === 'function') {
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(bitmap, 0, 0);
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = window.jsQR(img.data, img.width, img.height);
+      return code ? code.data : null;
+    }
+  } finally {
+    bitmap.close?.();
+  }
+  return null;
+}
+
 async function handleFiles(fileList) {
   const files = Array.from(fileList || []);
   if (!files.length) return;
-  let foundBundle = null;
-  let foundSamples = null;
-  const notes = [];
+  const parsed = [];
   for (const f of files) {
+    if (f.size > MAX_FILE_BYTES) {
+      parsed.push({ name: f.name, error: t(state.lang, 'drop.tooBig') });
+      continue;
+    }
     try {
       const bytes = new Uint8Array(await f.arrayBuffer());
-      const r = await extractAttestation(f.name, bytes);
-      if (r.error) {
-        notes.push(`${f.name}: ${r.error}`);
+      if (isImage(f.name, f.type)) {
+        const text = await decodeQrImage(bytes, f.type);
+        if (text) {
+          $('qrInput').value = text;
+          await handlePayload(text);
+          parsed.push({ name: f.name, source: 'qr-image' });
+        } else {
+          parsed.push({ name: f.name, error: t(state.lang, 'qr.noCodeInImage') });
+        }
         continue;
       }
-      if (r.bundleText) {
-        foundBundle = r.bundleText;
-        foundSamples = r.samplesText || null;
-        notes.push(`${f.name}: ${r.source}`);
-      } else if (r.samplesText) {
-        foundSamples = r.samplesText;
-        notes.push(`${f.name}: samples`);
-      }
+      const r = await extractAttestation(f.name, bytes);
+      parsed.push({ name: f.name, ...r });
     } catch (err) {
-      notes.push(`${f.name}: ${err?.message || err}`);
+      parsed.push({ name: f.name, error: String(err?.message || err) });
     }
   }
-  if (foundBundle) {
-    state.bundleText = foundBundle;
-    state.originalBundle = foundBundle;
-    state.originalDigest = digestOf(foundBundle);
-    state.samplesText = foundSamples;
-    $('tamperToggle').checked = false;
-    $('demoNote').textContent = '';
-    state.sourceName = files.map((f) => f.name).join(', ');
-    $('dropNote').textContent = notes.join(' · ');
-    await verifyNow();
-  } else if (foundSamples) {
-    state.samplesText = foundSamples;
-    $('dropNote').textContent = notes.join(' · ');
-    await verifyNow();
-  } else {
-    $('dropNote').textContent = notes.join(' · ');
+
+  // Pair a sidecar with its bundle by base name (run.json + run.samples.jsonl),
+  // falling back to the first unclaimed sidecar.
+  const sidecars = parsed.filter((p) => !p.bundleText && p.samplesText);
+  const bundles = parsed.filter((p) => p.bundleText);
+  for (const b of bundles) {
+    if (b.samplesText) continue;
+    const base = b.name.replace(/\.[^.]+$/, '');
+    const match = sidecars.find((s) => s.name.startsWith(base)) || sidecars[0];
+    if (match && !match.claimed) {
+      match.claimed = true;
+      b.samplesText = match.samplesText;
+    }
   }
+
+  const notes = parsed.map((p) => `${p.name}: ${p.error || p.source || 'ok'}`);
+  $('dropNote').textContent = notes.join(' · ');
+
+  if (!bundles.length) {
+    const solo = sidecars[0];
+    if (solo) {
+      state.samplesText = solo.samplesText;
+      await verifyNow();
+    }
+    return;
+  }
+
+  const entries = [];
+  for (const b of bundles) {
+    const result = await evaluate({ bundleText: b.bundleText, samplesText: b.samplesText || null, trustStore: allTrust() });
+    entries.push({ name: b.name, bundleText: b.bundleText, samplesText: b.samplesText || null, result });
+  }
+  state.batch = entries;
+  renderBatch();
+
+  const last = entries[entries.length - 1];
+  state.bundleText = last.bundleText;
+  state.samplesText = last.samplesText;
+  state.originalBundle = last.bundleText;
+  state.originalDigest = digestOf(last.bundleText);
+  $('tamperToggle').checked = false;
+  $('demoNote').textContent = '';
+  await verifyNow();
+}
+
+async function refreshBatch() {
+  if (!state.batch.length) return;
+  for (const e of state.batch) {
+    e.result = await evaluate({ bundleText: e.bundleText, samplesText: e.samplesText, trustStore: allTrust() });
+  }
+  renderBatch();
+}
+
+function renderBatch() {
+  const wrap = $('batchWrap');
+  const entries = state.batch;
+  if (entries.length < 2) {
+    wrap.hidden = true;
+    $('diffWrap').hidden = true;
+    return;
+  }
+  wrap.hidden = false;
+  const table = $('batchTable');
+  table.textContent = '';
+  const head = el('div', 'batch-row head');
+  for (const k of ['batch.file', 'batch.verdict', 'batch.issuer', 'batch.digest', 'batch.checks']) {
+    head.append(el('span', null, t(state.lang, k)));
+  }
+  table.append(head);
+
+  for (const e of entries) {
+    const row = el('div', 'batch-row clickable');
+    row.tabIndex = 0;
+    const st = e.result.kind;
+    row.append(
+      el('span', 'batch-file', e.name),
+      el('span', `batch-verdict ${st}`, t(state.lang, hasKey(state.lang, `verdict.${st}`) ? `verdict.${st}` : 'verdict.error')),
+      el('span', 'batch-issuer', e.result.issuer?.label || shortKey(e.result.issuer?.fingerprint || '—')),
+      el('span', 'batch-digest', shortKey(e.result.report?.bundle_digest || '', 10, 6)),
+      el('span', 'batch-checks', e.result.report ? `${e.result.report.checks_run} / ${e.result.report.checks_failed}` : '—'),
+    );
+    const open = () => loadEntry(e);
+    row.addEventListener('click', open);
+    row.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        open();
+      }
+    });
+    table.append(row);
+  }
+
+  const diffWrap = $('diffWrap');
+  if (entries.length === 2) {
+    const d = diffBundles(entries[0].bundleText, entries[1].bundleText);
+    if (d.ok) {
+      diffWrap.hidden = false;
+      const dt = $('diffTable');
+      dt.textContent = '';
+      if (d.same) {
+        dt.append(el('div', 'diff-row same', t(state.lang, 'batch.noDiff')));
+      } else {
+        const h = el('div', 'diff-row head');
+        for (const k of ['batch.path', 'batch.before', 'batch.after']) h.append(el('span', null, t(state.lang, k)));
+        dt.append(h);
+        for (const c of d.changes) {
+          const row = el('div', 'diff-row');
+          row.append(el('code', 'diff-path', c.path), el('span', 'diff-before', c.before), el('span', 'diff-after', c.after));
+          dt.append(row);
+        }
+      }
+      $('diffNote').textContent = `digest ${shortKey(d.digestA, 12, 8)} → ${shortKey(d.digestB, 12, 8)}${d.truncated ? ` · ${t(state.lang, 'batch.truncated')}` : ''}`;
+    } else {
+      diffWrap.hidden = true;
+    }
+  } else {
+    diffWrap.hidden = true;
+  }
+}
+
+async function loadEntry(e) {
+  state.bundleText = e.bundleText;
+  state.samplesText = e.samplesText;
+  state.originalBundle = e.bundleText;
+  state.originalDigest = digestOf(e.bundleText);
+  $('tamperToggle').checked = false;
+  $('demoNote').textContent = '';
+  await verifyNow();
 }
 
 /* -------------------------------- camera -------------------------------- */
@@ -13934,7 +14569,9 @@ const TABS = { scan: 'Scan', file: 'File', demo: 'Demo' };
 
 function selectTab(name) {
   for (const [key, suffix] of Object.entries(TABS)) {
-    $(`tab${suffix}`).setAttribute('aria-selected', key === name ? 'true' : 'false');
+    const tab = $(`tab${suffix}`);
+    tab.setAttribute('aria-selected', key === name ? 'true' : 'false');
+    tab.tabIndex = key === name ? 0 : -1;
     $(`panel${suffix}`).classList.toggle('hidden', key !== name);
   }
 }
@@ -13944,7 +14581,7 @@ function selectTab(name) {
 function downloadVerdict() {
   const r = state.result;
   if (!r) return;
-  const payload = {
+  downloadJson(`sift-verdict-${(r.report?.bundle_digest || 'detached').slice(0, 12)}.json`, {
     format: 'sift-trust-portal-verdict/v1',
     generated_at: new Date().toISOString(),
     kind: r.kind,
@@ -13953,17 +14590,29 @@ function downloadVerdict() {
     meta: r.meta || null,
     reason: r.reason || '',
     report: r.report || null,
-  };
-  const text = JSON.stringify(payload, (k, v) => (typeof v === 'bigint' ? v.toString() : v), 2);
-  const blob = new Blob([text], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `sift-verdict-${(r.report?.bundle_digest || 'detached').slice(0, 12)}.json`;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+}
+
+async function shareProof() {
+  if (!state.bundleText) {
+    $('shareNote').textContent = t(state.lang, 'share.noBundle');
+    return;
+  }
+  const container = { bundle: JSON.parse(state.bundleText) };
+  if (state.samplesText) container.samples = state.samplesText;
+  const payload = encodeBase64Url(JSON.stringify(container));
+  const base = location.origin && location.origin !== 'null' ? location.origin + location.pathname : location.href.split('#')[0];
+  const url = `${base}#vpmp=${payload}`;
+  if (url.length > 60000) {
+    $('shareNote').textContent = `${t(state.lang, 'share.tooLong')} (${url.length})`;
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    $('shareNote').textContent = `${t(state.lang, 'share.copied')} · ${url.length} ${t(state.lang, 'share.chars')}`;
+  } catch {
+    $('shareNote').textContent = url;
+  }
 }
 
 /* --------------------------------- theme -------------------------------- */
@@ -13986,6 +14635,7 @@ function init() {
   } catch {
     state.trustStore = { format: 'sift-trust/v1', issuers: [] };
   }
+  state.rememberedPins = loadRememberedPins();
 
   try {
     const savedLang = localStorage.getItem('sift-trust-lang');
@@ -13998,6 +14648,9 @@ function init() {
 
   applyI18n();
   render(null);
+  renderRegistry();
+  renderBatch();
+  selectTab('scan');
 
   for (const b of document.querySelectorAll('[data-lang]')) {
     b.addEventListener('click', () => {
@@ -14007,8 +14660,7 @@ function init() {
       } catch {
         /* storage is optional */
       }
-      applyI18n();
-      render(state.result);
+      rerenderAll();
     });
   }
 
@@ -14019,9 +14671,24 @@ function init() {
     applyTheme(effective === 'dark' ? 'light' : 'dark');
   });
 
+  const tablist = document.querySelector('.tabs');
   for (const tab of document.querySelectorAll('[data-tab]')) {
     tab.addEventListener('click', () => selectTab(tab.dataset.tab));
   }
+  tablist.addEventListener('keydown', (e) => {
+    const tabs = [...tablist.querySelectorAll('[data-tab]')];
+    const i = tabs.indexOf(document.activeElement);
+    if (i === -1) return;
+    let j = i;
+    if (e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = tabs.length - 1;
+    else return;
+    e.preventDefault();
+    tabs[j].focus();
+    selectTab(tabs[j].dataset.tab);
+  });
 
   $('qrVerify').addEventListener('click', () => {
     const value = $('qrInput').value.trim();
@@ -14061,11 +14728,37 @@ function init() {
   }
   drop.addEventListener('drop', (e) => handleFiles(e.dataTransfer?.files));
 
+  // Files can be dropped anywhere, and a certificate can be pasted in.
+  document.addEventListener('dragover', (e) => e.preventDefault());
+  document.addEventListener('drop', (e) => {
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    selectTab('file');
+    handleFiles(e.dataTransfer?.files);
+  });
+  document.addEventListener('paste', (e) => {
+    const tag = (e.target?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea') return;
+    const files = Array.from(e.clipboardData?.files || []);
+    if (files.length) {
+      e.preventDefault();
+      handleFiles(files);
+      return;
+    }
+    const text = e.clipboardData?.getData('text');
+    if (text && text.trim()) {
+      e.preventDefault();
+      handlePayload(text.trim());
+    }
+  });
+
   $('loadSample').addEventListener('click', async () => {
     state.bundleText = readEmbedded('sample-bundle').trim();
     state.samplesText = readEmbedded('sample-samples').trim() || null;
     state.originalBundle = state.bundleText;
     state.originalDigest = digestOf(state.bundleText);
+    state.batch = [];
+    renderBatch();
     $('tamperToggle').checked = false;
     $('demoNote').textContent = '';
     await verifyNow();
@@ -14085,6 +14778,14 @@ function init() {
   });
 
   $('downloadVerdict').addEventListener('click', downloadVerdict);
+  $('shareLink').addEventListener('click', shareProof);
+
+  $('importTrust').addEventListener('click', () => $('trustInput').click());
+  $('trustInput').addEventListener('change', importTrustStore);
+  $('exportTrust').addEventListener('click', () => {
+    downloadJson('sift-trust-store.json', allTrust());
+    $('registryNote').textContent = t(state.lang, 'registry.exported');
+  });
 
   $('inspector').addEventListener('click', async (e) => {
     const btn = e.target.closest('.copy-btn');
