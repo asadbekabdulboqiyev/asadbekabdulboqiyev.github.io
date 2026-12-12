@@ -824,7 +824,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>02d7f929db87dd80678581aee22d0d3f35adba00db9e465ca4fe6e3327576933</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>c8c430cc88c3a7809b7ef8f7b9afbb8e3f75d7a5ed521ba069df5b7767245ceb</code></span>
     </div>
   </footer>
 
@@ -13618,6 +13618,8 @@ export function goQuote(s) {
       case 0x0a: out += '\\n'; break;
       case 0x0d: out += '\\r'; break;
       case 0x09: out += '\\t'; break;
+      case 0x08: out += '\\b'; break;
+      case 0x0c: out += '\\f'; break;
       case 0x3c: out += '\\u003c'; break;
       case 0x3e: out += '\\u003e'; break;
       case 0x26: out += '\\u0026'; break;
@@ -13645,7 +13647,7 @@ export function goQuote(s) {
 // goFloat matches encoding/json's float64 encoding (shortest round-trip form,
 // 'f' below 1e21 and above 1e-6, 'e' outside; JavaScript's Number#toString uses
 // the same thresholds and shortest representation).
-function goFloat(f) {
+export function goFloat(f) {
   if (!Number.isFinite(f)) throw new Error('certificate: non-finite number');
   if (Object.is(f, -0)) return '-0';
   return String(f);
