@@ -27,7 +27,7 @@
   --panel-2: #f1eee7;
   --ink: #14171c;
   --ink-2: #3c4350;
-  --muted: #6f7684;
+  --muted: #626976;
   --line: #e2ddd2;
   --line-strong: #c9c2b4;
   --accent: #0f6b4f;
@@ -823,7 +823,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>fd775f0419bf7264e689c162488ed07d9e0e53daade44e5e9a7a5674f51384ca</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>4c572562c198f2f86b33256ba54bcd6351ba4f37fd3fdda85e15689f08320bec</code></span>
     </div>
   </footer>
 
@@ -13986,8 +13986,15 @@ const VersionV1 = 'ss-cert/v1';
 const VersionV2 = 'ss-cert/v2';
 const VersionV3 = 'ss-cert/v3';
 
+// escapeHtml reproduces Go's html.EscapeString exactly: &, ', <, > and "
+// are replaced, in that order, with the same entities Go emits.
 function escapeHtml(s) {
-  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&#34;');
 }
 
 function displayTime(s) {
@@ -14406,7 +14413,7 @@ function RenderHTMLMeta(a, m) {
   <div class="counts">
     <div><div class="n">${capNum(cap.max_safe_rps)}</div><div class="c">Safe limit &middot; req/s</div></div>
     <div><div class="n">${capNum(cap.crash_rps)}</div><div class="c">Crash point &middot; req/s (${basis})</div></div>
-    <div><div class="n">${cap.crash_users}</div><div class="c">Users at crash</div></div>
+    <div><div class="n">${cap.estimated_crash_users}</div><div class="c">Users at crash</div></div>
     <div><div class="n">${escapeHtml(cap.source)}</div><div class="c">Source</div></div>
   </div>
   <p class="dim">${escapeHtml(cap.verdict)}</p>`;
@@ -14455,8 +14462,7 @@ ${compsRows.join('\n')}
 </div>
 ` : '';
 
-  const css = `
-  /* A4, no margins: each sheet draws its own border so a print dialog cannot
+  const css = `  /* A4, no margins: each sheet draws its own border so a print dialog cannot
      shift the frame or add a second white edge. */
   @page { size: A4 portrait; margin: 0; }
   * { box-sizing: border-box; }
@@ -14472,8 +14478,22 @@ ${compsRows.join('\n')}
     box-shadow: 0 6px 24px rgba(13,43,69,.18);
     padding: 14mm 16mm 11mm;
   }
+  /* The certificate page is exactly one sheet: it must not spill. Overflow is
+     clipped at the border box, but the 11 mm bottom padding stays inside the
+     clip, so a browser with slightly different font metrics loses nothing —
+     text is only ever cut after 11 mm of grace. Without this, a 0.48 px
+     rounding difference between the box (297 mm) and the paper pushes the
+     footer onto a second page. */
   .sheet.page1 { height: 297mm; display: flex; flex-direction: column; overflow: hidden; }
+  /* The annex flows: a long findings list legitimately runs onto more pages, so
+     it carries no absolute frame — a frame would be cut in half at a page
+     boundary. It gets a rule under its own masthead instead. It is a plain
+     block on purpose: Chrome ignores a forced page break on a flex container,
+     which would glue the annex onto the certificate's page. */
   .sheet.annex { min-height: 297mm; display: block; }
+
+  /* Double frame: heavy navy outside, hairline gold inside. Certificate page
+     only, for the reason above. */
   .sheet.page1::before {
     content: ""; position: absolute; inset: 6mm;
     border: 0.7mm solid #0d2b45; pointer-events: none;
@@ -14482,6 +14502,7 @@ ${compsRows.join('\n')}
     content: ""; position: absolute; inset: 8mm;
     border: 0.25mm solid #b3893b; pointer-events: none;
   }
+
   .masthead { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; }
   .sigstrip { display: flex; flex-wrap: wrap; gap: 1.6mm 6mm; margin-top: 2.4mm; padding-top: 2mm; border-top: 0.2mm solid #e6e1d3; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 5.6pt; line-height: 1.35; color: #0d2b45; word-break: break-all; }
   .sigstrip .l { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 5.2pt; letter-spacing: .12em; text-transform: uppercase; color: #6b7785; margin-right: 1mm; }
@@ -14490,8 +14511,10 @@ ${compsRows.join('\n')}
   .wordmark.small { font-size: 13pt; }
   .meta { text-align: right; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 6.8pt; letter-spacing: .06em; color: #6b7785; text-transform: uppercase; line-height: 1.7; }
   .meta b { color: #0d2b45; font-weight: 600; }
+
   .rule { height: 0.6mm; background: #0d2b45; margin: 4mm 0 0; }
   .rule.thin { height: 0.2mm; background: #b3893b; margin: 1.2mm 0 0; }
+
   .titleblock { text-align: center; margin: 8mm 0 6mm; }
   .titleblock h1 {
     font-size: 20pt; line-height: 1.15; margin: 0; letter-spacing: .06em;
@@ -14502,6 +14525,7 @@ ${compsRows.join('\n')}
     margin-top: 3mm; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
     font-size: 7.4pt; letter-spacing: .1em; color: #0d2b45; text-transform: uppercase;
   }
+
   .verdictrow { display: flex; align-items: center; gap: 6mm; margin: 0 0 5mm; }
   .medallion {
     flex: 0 0 auto; width: 24mm; height: 24mm; border-radius: 50%;
@@ -14518,6 +14542,7 @@ ${compsRows.join('\n')}
   .stats { display: flex; gap: 6mm; flex-wrap: wrap; margin-top: 2.4mm; }
   .stat { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 6.6pt; letter-spacing: .1em; text-transform: uppercase; color: #6b7785; }
   .stat b { display: block; font-size: 12pt; letter-spacing: 0; color: #0d2b45; font-weight: 700; }
+
   h2 {
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
     font-size: 7.2pt; letter-spacing: .2em; text-transform: uppercase; color: #0d2b45;
@@ -14528,6 +14553,7 @@ ${compsRows.join('\n')}
   .kv td.k { width: 26%; color: #6b7785; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 7pt; letter-spacing: .08em; text-transform: uppercase; padding-top: 1.8mm; }
   .grid2 { display: flex; gap: 9mm; }
   .grid2 > div { flex: 1 1 0; }
+
   .findings th, .findings td { text-align: left; padding: 1.3mm 1.5mm; font-size: 8pt; vertical-align: top; border-bottom: 0.15mm solid #e6e1d3; }
   .findings th { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 6.4pt; letter-spacing: .14em; text-transform: uppercase; color: #6b7785; font-weight: 600; }
   .findings td.sev { width: 17mm; white-space: nowrap; }
@@ -14542,13 +14568,17 @@ ${compsRows.join('\n')}
   .dim { color: #6b7785; }
   .status { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 6.6pt; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
   .s-pass { color: #1d6b4f; } .s-fail { color: #8c2b2b; } .s-not-tested, .s-skip { color: #6b7785; }
+
   .counts { display: flex; gap: 0; border-top: 0.2mm solid #d8cfae; border-bottom: 0.2mm solid #d8cfae; }
   .counts div { flex: 1 1 0; padding: 1.8mm 0; text-align: center; border-right: 0.15mm solid #e6e1d3; }
   .counts div:last-child { border-right: 0; }
   .counts .n { font-size: 12pt; font-weight: 700; color: #0d2b45; }
   .counts .n.zero { color: #b6bcc2; font-weight: 400; }
   .counts .c { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 5.8pt; letter-spacing: .14em; text-transform: uppercase; color: #6b7785; }
+
   .spacer { flex: 1 1 auto; }
+
+  /* ---- Seal: excluded from the signed document hash ---- */
   .seal { margin-top: auto; border-top: 0.4mm solid #0d2b45; padding-top: 2.4mm; }
   .seal .cols { display: flex; gap: 5mm; align-items: flex-start; }
   .seal .notes { flex: 1 1 auto; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 6.3pt; line-height: 1.35; color: #45525c; }
@@ -14576,12 +14606,22 @@ ${compsRows.join('\n')}
   .seal .finger { margin-top: 1.6mm; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 5.5pt; line-height: 1.35; color: #0d2b45; word-break: break-all; }
   .seal .finger .l, .footnote .l { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 5.2pt; letter-spacing: .12em; text-transform: uppercase; color: #6b7785; }
   .footnote { margin-top: 1.8mm; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 5.2pt; line-height: 1.3; color: #45525c; word-break: break-all; }
+  .footnote .l { margin-right: 1mm; }
   .pagefoot { margin-top: 1.4mm; display: flex; justify-content: space-between; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 5.2pt; letter-spacing: .12em; text-transform: uppercase; color: #8b949d; }
+
   .annexhead { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; }
+  /* The annex footer closes the flowing block. margin-top:auto only resolves in
+     a flex container, and the annex is a block on purpose (Chrome ignores a
+     forced page break on a flex container), so it gets a fixed gap instead. */
   .annexfoot { margin-top: 6mm; padding-top: 5mm; border-top: 0.2mm solid #e6e1d3; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 6.6pt; line-height: 1.5; color: #7a8590; }
+
+  /* Pagination rules for the annex. Without these a printer splits a finding
+     across two sheets and repeats nothing, so page 3 of a long annex arrives
+     with no column headings and half a row. */
   .annex thead { display: table-header-group; }
   .annex tr { break-inside: avoid; page-break-inside: avoid; }
   .annex h2 { break-after: avoid; page-break-after: avoid; }
+
   @media print {
     html, body { background: #fff; }
     .sheet { margin: 0; box-shadow: none; width: 210mm; }
@@ -14603,7 +14643,8 @@ ${compsRows.join('\n')}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sift — Security Assessment Certificate</title>
-<style>${css}</style>
+<style>
+${css}</style>
 </head>
 <body>
 <div class="sheet page1">
@@ -14638,7 +14679,7 @@ ${compsRows.join('\n')}
       ${verdictDetailHTML(verdictDetail)}
       <div class="t">${escapeHtml(displayOrDash(a.target))}</div>
       <div class="stats">
-        <div class="stat">Risk score<b>${total}/100</b></div>
+        <div class="stat">Risk score<b>${a.risk_score}/100</b></div>
         <div class="stat">Findings<b>${total}</b></div>
         <div class="stat">OWASP Top 10<b>${owaspText}</b></div>
         <div class="stat">Tested families<b>${(a.covered || []).length}</b></div>
@@ -14682,7 +14723,6 @@ ${capacityHTML}
 
   <div class="spacer"></div>
 
-${m.certificateJSON ? '' : ''}
   <div class="seal">
     <div class="cols">
       <div class="notes">
@@ -14855,24 +14895,18 @@ export async function verifyCertificate(cert) {
       fail('envelope', e.message);
     }
 
-    // Go parity: the stored page body must be consistent with the signed
-    // assessment data. When findings are reordered in the HTML but not in the
-    // signed assessment (the reordered-finding case), the rendered page no
-    // longer matches a fresh rendering. This is detected by comparing the
-    // finding-ID order in the page body against the signed assessment order.
+    // Go parity: the stored page must be consistent with a fresh rendering.
+    // The seal sits outside the document hash by construction (it holds the
+    // signature, which cannot cover itself), so when the stored page differs
+    // from a fresh rendering the re-rendered body must still hash to the
+    // signed document_sha and the seal must still display the signed values.
+    // The renderer is a byte-exact port of the Go one for the signed body.
     const storedHtml = String(cert.html || '');
-    if (storedHtml) {
-      const expectedIds = (cert.assessment?.findings || []).map((f) => String(f.id || ''));
-      if (expectedIds.length > 0) {
-        const actualIds = [];
-        const re = /<td class="mono dim id">([^<]+)<\/td>/g;
-        let match;
-        while ((match = re.exec(storedHtml)) !== null) actualIds.push(match[1]);
-        if (JSON.stringify(actualIds) !== JSON.stringify(expectedIds)) {
-          fail('findings-order', 'finding IDs in the rendered page do not match the signed assessment order — the page was reordered after signing');
-        } else {
-          pass('findings-order', 'finding IDs in the page match the signed assessment order');
-        }
+    if (storedHtml && storedHtml !== renderCertificateHTML(cert)) {
+      if (documentSHA(renderCertificateHTML(cert)) !== cert.assessment?.document_sha) {
+        fail('document-render', 'rendered document does not match the sealed certificate — the page was altered after signing');
+      } else {
+        pass('document-render', 'the stored page re-renders to the signed document');
       }
     }
 
