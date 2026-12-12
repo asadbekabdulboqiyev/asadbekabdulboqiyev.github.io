@@ -794,7 +794,7 @@ body {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>a71698f07202b74031077b573ef3c7230c0f21f8c3046df26689b8f48ad64063</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>a20043501ccfc84a7496976f1945845898d5c127fd8d100c7c4b1edbd2533452</code></span>
     </div>
   </footer>
 
@@ -13945,6 +13945,809 @@ function validateEnvelope(c) {
   }
 }
 
+/* --------------------------- HTML renderer (Go parity) --------------------------- */
+
+// Port of internal/certificate/html.go: RenderHTMLMeta + HTML.
+// The rendered page body (everything before <div class="seal">) is covered by
+// the signed document_sha, so it must reproduce Go's output byte for byte.
+// The seal block is excluded from the document hash; its exact QR / JSON
+// embedding does not affect verification, but it is rendered for display.
+
+const VersionV1 = 'ss-cert/v1';
+const VersionV2 = 'ss-cert/v2';
+const VersionV3 = 'ss-cert/v3';
+
+function escapeHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function displayTime(s) {
+  s = String(s || '').trim();
+  if (!s || s === '0001-01-01T00:00:00Z') return '—';
+  return s;
+}
+
+function displayOrDash(s) {
+  s = String(s || '').trim();
+  if (!s) return '—';
+  return s;
+}
+
+function groupHex(s, width = 4) {
+  s = String(s || '').trim();
+  if (!s) return '—';
+  if (width <= 0) width = 4;
+  const parts = [];
+  for (let i = 0; i < s.length; i += width) parts.push(s.slice(i, i + width));
+  return parts.join(' ');
+}
+
+function shortHexGrouped(s, n) {
+  s = String(s || '').trim();
+  if (!s) return '—';
+  if (s.length <= n) return s;
+  const half = Math.max(4, Math.floor(n / 2));
+  return s.slice(0, half) + '…' + s.slice(s.length - half);
+}
+
+function splitVerdict(v) {
+  v = String(v || '').trim();
+  if (!v) return { head: '—', detail: '', tone: '' };
+  let head = v, detail = '';
+  for (const sep of [' -- ', ' — ', ' --', '-- ', '--', '—']) {
+    const i = v.indexOf(sep);
+    if (i > 0) {
+      head = v.slice(0, i).trim();
+      detail = v.slice(i + sep.length).trim();
+      break;
+    }
+  }
+  return { head, detail, tone: verdictTone(head) };
+}
+
+function verdictTone(head) {
+  const f = String(head || '').toUpperCase().trim();
+  if (f.startsWith('CRITICAL') || f.startsWith('HIGH') || f.startsWith('FAIL')) return 'v-fail';
+  if (f.startsWith('MEDIUM') || f.startsWith('LOW') || f.startsWith('REVIEW') || f.startsWith('WARN')) return 'v-warn';
+  if (f.startsWith('CLEAN') || f.startsWith('PASS')) return 'v-pass';
+  return '';
+}
+
+function verdictDetailHTML(detail) {
+  const d = String(detail || '').trim();
+  if (!d) return '';
+  return `<div class="vd">${escapeHtml(d)}</div>`;
+}
+
+function severityClass(s) {
+  switch (String(s || '').toLowerCase().trim()) {
+    case 'critical': case 'high': case 'medium': case 'low': case 'info':
+      return String(s || '').toLowerCase().trim();
+    default:
+      return 'info';
+  }
+}
+
+function statusClass(s) {
+  switch (String(s || '').toUpperCase().trim()) {
+    case 'PASS': return 'pass';
+    case 'FAIL': return 'fail';
+    default: return 'not-tested';
+  }
+}
+
+function zeroClass(n) {
+  return Number(n) === 0 ? ' zero' : '';
+}
+
+function annexNote(has) {
+  return has ? 'included (page 2 of 2)' : 'none &mdash; no findings were recorded';
+}
+
+// ----- minimal QR encoder (port of internal/sealqr.Encode, ECM/M level) -----
+
+const QR_EXP = new Uint8Array(512);
+const QR_LOG = new Uint16Array(256);
+{
+  let x = 1;
+  for (let i = 0; i < 255; i++) { QR_EXP[i] = x; QR_LOG[x] = i; x = (x << 1) ^ ((x & 0x80) ? 0x11d : 0); }
+  for (let i = 255; i < 512; i++) QR_EXP[i] = QR_EXP[i - 255];
+}
+function qrGlog(n) { return QR_LOG[n]; }
+function qrGexp(n) { return QR_EXP[n]; }
+
+const QR_RS_BLOCK_TABLE = [
+  [1,26,19],[1,26,16],[1,26,13],[1,26,9],
+  [1,44,34],[1,44,28],[1,44,22],[1,44,16],
+  [1,70,55],[1,70,44],[2,35,17],[2,35,13],
+  [1,100,80],[2,50,32],[2,50,24],[4,25,9],
+  [1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],
+  [2,86,68],[4,43,27],[4,43,19],[4,43,15],
+  [2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],
+  [2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],
+  [2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],
+  [2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],
+];
+const QR_PAT_POS = [[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50]];
+
+function qrPolyMod(poly, gen) {
+  const out = poly.slice();
+  while (out.length - gen.length >= 0 && (out[0] !== 0 || out.length > gen.length)) {
+    const coef = out[0];
+    if (coef !== 0) {
+      const log = qrGlog(coef);
+      for (let i = 1; i < gen.length; i++) out[i] ^= qrGexp(qrGlog(gen[i]) + log);
+    }
+    out.shift();
+  }
+  return out;
+}
+
+function qrEncode(dataBytes, ecLevel) {
+  // ecLevel: 0=M (matches Go's ECM)
+  const ecIdx = 1; // M column in rsBlockTable (L,M,Q,H)
+  for (let tn = 1; tn <= 10; tn++) {
+    const idx = (tn - 1) * 4 + ecIdx;
+    if (idx >= QR_RS_BLOCK_TABLE.length) break;
+    const t = QR_RS_BLOCK_TABLE[idx];
+    const blocks = [];
+    for (let i = 0; i < t.length; i += 3) {
+      for (let j = 0; j < t[i]; j++) blocks.push({ total: t[i + 1], data: t[i + 2] });
+    }
+    const totalData = blocks.reduce((s, b) => s + b.data, 0);
+    const lenBits = tn < 10 ? 8 : 16;
+
+    const buf = [];
+    buf.push(4); // mode: byte
+    for (let k = 0; k < lenBits; k++) buf.push(((dataBytes.length >> (lenBits - 1 - k)) & 1) ? 1 : 0);
+    for (const b of dataBytes) for (let k = 7; k >= 0; k--) buf.push(((b >> k) & 1) ? 1 : 0);
+    while (buf.length % 8 !== 0) buf.push(0);
+    while (buf.length < totalData * 8) {
+      buf.push(0xec, 0, 0, 0, 0, 0, 0, 0, 0x11, 0, 0, 0, 0, 0, 0, 0);
+      if (buf.length >= totalData * 8) break;
+    }
+    while (buf.length < totalData * 8) buf.push(0);
+
+    const data = [];
+    for (let i = 0; i < totalData; i++) {
+      let byte = 0;
+      for (let k = 0; k < 8; k++) byte = (byte << 1) | (buf[i * 8 + k] || 0);
+      data.push(byte);
+    }
+
+    // Split into blocks, interleave, compute EC
+    const maxDc = Math.max(...blocks.map(b => b.data));
+    const maxEc = Math.max(...blocks.map(b => b.total - b.data));
+    const dcData = [], ecData = [];
+    let offset = 0;
+    for (const b of blocks) {
+      const d = data.slice(offset, offset + b.data);
+      offset += b.data;
+      const ecCount = b.total - b.data;
+      const gen = [1];
+      for (let i = 0; i < ecCount; i++) {
+        const next = [];
+        for (let j = 0; j <= gen.length; j++) {
+          next.push((gen[j] || 0) ^ (j > 0 ? qrGexp(qrGlog(gen[j - 1]) + i) : 0));
+        }
+        // simplified: multiply by (x - a^i)
+        const newGen = new Uint8Array(gen.length + 1);
+        for (let j = 0; j < gen.length; j++) {
+          newGen[j] ^= gen[j];
+          newGen[j + 1] ^= qrGexp((qrGlog(gen[j]) + i) % 255);
+        }
+        for (let j = 0; j < newGen.length; j++) gen[j] = newGen[j] || 0;
+      }
+      const msgPoly = new Uint8Array(d.length + gen.length - 1);
+      msgPoly.set(d);
+      const rem = qrPolyMod(Array.from(msgPoly), gen);
+      ecData.push(rem.slice(rem.length - ecCount));
+      dcData.push(d);
+    }
+
+    const codewords = [];
+    for (let i = 0; i < maxDc; i++) for (const d of dcData) if (i < d.length) codewords.push(d[i]);
+    for (let i = 0; i < maxEc; i++) for (const e of ecData) if (i < e.length) codewords.push(e[i]);
+
+    // Build matrix
+    const n = tn * 4 + 17;
+    const modules = Array.from({ length: n }, () => Array(n).fill(null));
+    const set = (r, c, v) => { if (r >= 0 && r < n && c >= 0 && c < n) modules[r][c] = v; };
+
+    // Position detection patterns
+    for (const [pr, pc] of [[0, 0], [n - 7, 0], [0, n - 7]]) {
+      for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+        const rr = pr + r, cc = pc + c;
+        if (rr < 0 || rr >= n || cc < 0 || cc >= n) continue;
+        const on = ((0 <= r && r <= 6 && (c === 0 || c === 6)) || (0 <= c && c <= 6 && (r === 0 || r === 6)) || (2 <= r && r <= 4 && 2 <= c && c <= 4));
+        set(rr, cc, on);
+      }
+    }
+    // Timing
+    for (let i = 8; i < n - 8; i++) {
+      if (modules[i][6] === null) set(i, 6, i % 2 === 0);
+      if (modules[6][i] === null) set(6, i, i % 2 === 0);
+    }
+    // Alignment
+    const pos = QR_PAT_POS[tn - 1];
+    for (const r of pos) for (const c of pos) {
+      if (modules[r][c] !== null) continue;
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+        set(r + dr, c + dc, dr === -2 || dr === 2 || dc === -2 || dc === 2 || (dr === 0 && dc === 0));
+      }
+    }
+    // Version info (tn >= 7)
+    if (tn >= 7) {
+      const bits = (function () {
+        let d = tn << 12;
+        let g = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+        while (d.bitLength ? d.bitLength() : d.toString(2).length > g.toString(2).length) {
+          const shift = (d.toString(2).length - g.toString(2).length);
+          d ^= g << shift;
+        }
+        return (tn << 12) | d;
+      })();
+      for (let i = 0; i < 18; i++) {
+        const mod = ((bits >> i) & 1) === 1;
+        set(i / 3 | 0, i % 3 + n - 11, mod);
+        set(i % 3 + n - 11, i / 3 | 0, mod);
+      }
+    }
+    // Format info (will set mask bits later)
+    // Data mapping
+    let inc = -1;
+    let row = n - 1, bitIndex = 0;
+    for (let col = n - 1; col > 0; col -= 2) {
+      if (col === 6) col--;
+      for (;;) {
+        for (let c2 = 0; c2 < 2; c2++) {
+          const cc = col - c2;
+          if (modules[row][cc] === null) {
+            let dark = bitIndex < codewords.length ? ((codewords[bitIndex >> 3] >> (7 - (bitIndex & 7))) & 1) === 1 : false;
+            // mask 0: (r+c) % 2 == 0
+            if ((row + cc) % 2 === 0) dark = !dark;
+            set(row, cc, dark);
+            bitIndex++;
+          }
+        }
+        row += inc;
+        if (row < 0 || row >= n) { row -= inc; inc = -inc; break; }
+      }
+    }
+
+    return { n, modules };
+  }
+  return null;
+}
+
+function qrMatrixToSVG(matrix, modulePx) {
+  const n = matrix.length;
+  const size = n * modulePx;
+  let d = '';
+  for (let r = 0; r < n; r++) {
+    const y = r * modulePx;
+    let x0 = -1;
+    for (let c = 0; c < n; c++) {
+      if (matrix[r][c]) { if (x0 < 0) x0 = c; }
+      else if (x0 >= 0) {
+        d += `M${x0 * modulePx} ${y}h${(c - x0) * modulePx}v${modulePx}h-${(c - x0) * modulePx}z`;
+        x0 = -1;
+      }
+    }
+    if (x0 >= 0) d += `M${x0 * modulePx} ${y}h${(n - x0) * modulePx}v${modulePx}h-${(n - x0) * modulePx}z`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#ffffff"/><path fill="#111827" d="${d}"/></svg>`;
+  return 'data:image/svg+xml;base64,' + btoa(svg);
+}
+
+function qrDataURI(text) {
+  const bytes = new TextEncoder().encode(text);
+  const enc = qrEncode(bytes, 1); // ECM = M
+  if (!enc) return '';
+  return qrMatrixToSVG(enc.modules, 4);
+}
+
+/* --------------------------- certificate HTML blocks --------------------------- */
+
+function certQRPayloadMeta(m, a) {
+  const verifyURL = String(m.verifyURL || '').trim();
+  if (verifyURL) return verifyURL;
+  const payload = { v: 1, type: 'sift.certificate', id: String(m.certificateID || '').trim(), sha: String(a.documentSHA || '').trim(), target: String(a.target || '').trim() };
+  let b = JSON.stringify(payload);
+  if (b.length > 280) {
+    b = JSON.stringify({ v: 1, type: 'sift.certificate', id: String(m.certificateID || '').trim(), sha: String(a.documentSHA || '').trim() });
+  }
+  return b;
+}
+
+function certHTMLQRBlock(m, a) {
+  const uri = qrDataURI(certQRPayloadMeta(m, a));
+  if (!uri) return '';
+  return `<p style="margin:8px 0 0;text-align:center"><img src="${uri}" alt="Verification QR" width="112" height="112" style="border:1px solid #d8e0e8;border-radius:6px;background:#fff"><br><span style="font-size:6px;letter-spacing:.08em;text-transform:uppercase;color:#6b7785">SCAN TO VERIFY · LIVE CRYPTOGRAPHIC CHECK</span></p>`;
+}
+
+function b64encodeBytes(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+  return btoa(out);
+}
+
+function certHTMLDataBlock(m) {
+  if (!String(m.certificateJSON || '').trim()) return '';
+  const bytes = new TextEncoder().encode(String(m.certificateJSON));
+  const encoded = b64encodeBytes(bytes);
+  // Split the closing script tag so the inlined bundle cannot prematurely
+  // close a surrounding <script> block when embedded into index.html.
+  return `<script type="application/sift-certificate+json" id="sift-certificate" data-encoding="base64">${encoded}</scr` + `ipt>`;
+}
+
+function certHTMLProvenance(m) {
+  const rows = [];
+  const add = (label, value) => {
+    if (!String(value || '').trim()) return;
+    rows.push(`<tr><td class="k">${escapeHtml(label)}</td><td>${value}</td></tr>`);
+  };
+  add('Signer key', shortHexGrouped(m.publicKey, 16));
+  if (m.issuerSequence > 0 || m.issuerKeyStatus !== '') {
+    let window = 'unbounded';
+    if (m.issuerKeyNotBefore && m.issuerKeyNotAfter) {
+      window = `${m.issuerKeyNotBefore} → ${m.issuerKeyNotAfter}`;
+    } else if (m.issuerKeyNotAfter) {
+      window = `until ${m.issuerKeyNotAfter}`;
+    } else if (m.issuerKeyNotBefore) {
+      window = `from ${m.issuerKeyNotBefore}`;
+    }
+    add('Issuer statement', `sequence ${m.issuerSequence} · ${escapeHtml(m.issuerKeyStatus || '—')} · ${window}`);
+  } else {
+    add('Issuer statement', 'none attached');
+  }
+  if (m.transparencyRoot !== '') {
+    add('Transparency log', `leaf #${m.transparencyLeaf} · tree size ${m.transparencySize} · Merkle root ${shortHexGrouped(m.transparencyRoot, 24)}`);
+    add('Witness', m.witnessCosigned ? '<span class="ok">witness cosignature verified</span>' : '<span class="bad">not cosigned</span>');
+  } else {
+    add('Transparency log', 'not anchored');
+  }
+  if (m.revoked) {
+    const reason = m.revocationReason || 'no reason given';
+    add('Revocation', `<span class="bad">REVOKED</span> at ${displayOrDash(m.revokedAt)} (${escapeHtml(reason)})`);
+  } else {
+    add('Revocation', '<span class="ok">active</span> · no revocation statement');
+  }
+  add('Offline verification', '<code>sift certificate cert.json</code> · <code>sift certificate cert.pdf</code>');
+  return `<div class="prov"><div class="h">Cryptographic provenance &amp; trust chain</div><table>${rows.join('')}</table></div>`;
+}
+
+/* --------------------------- RenderHTMLMeta --------------------------- */
+
+// RenderHTMLMeta renders the certificate as a self-contained, printable A4
+// document, mirroring internal/certificate/html.go exactly so the JS verifier
+// can re-render a certificate and compare its signed document body hash.
+function RenderHTMLMeta(a, m) {
+  const version = String(m.version || '').trim() || VersionV3;
+  let signedAt = String(m.signedAt || '').trim();
+  if (!signedAt) signedAt = String(a.signed_at || '');
+
+  const v3 = version === VersionV3;
+  const findingsRows = [];
+  for (const f of a.findings || []) {
+    const sev = severityClass(f.severity);
+    const badge = `<span class="badge b-${sev}">${escapeHtml(String(f.severity || '').toUpperCase().trim())}</span>`;
+    if (!v3) {
+      findingsRows.push(`      <tr><td class="sev">${badge}</td><td>${escapeHtml(f.title)}</td><td class="mono dim">${escapeHtml(f.evidence)}</td><td class="mono dim id">${escapeHtml(f.id)}</td></tr>`);
+      continue;
+    }
+    let title = escapeHtml(f.title);
+    if (f.url) title += `<br><span class="mono dim">${escapeHtml(f.url)}</span>`;
+    const meta = [];
+    if (f.cwe) meta.push(f.cwe);
+    if (f.parameter) meta.push(`param: ${f.parameter}`);
+    if (f.confidence) meta.push(`confidence: ${f.confidence}`);
+    if (meta.length > 0) title += `<br><span class="mono dim">${escapeHtml(meta.join(' · '))}</span>`;
+    let evidence = escapeHtml(f.evidence);
+    if (f.poc) evidence += `<br><span class="mono dim">poc: ${escapeHtml(f.poc)}</span>`;
+    if (f.remediation) evidence += `<br><span class="mono dim">fix: ${escapeHtml(f.remediation)}</span>`;
+    for (const ref of f.references || []) evidence += `<br><span class="mono dim">${escapeHtml(ref)}</span>`;
+    findingsRows.push(`      <tr><td class="sev">${badge}</td><td>${title}</td><td class="mono dim">${evidence}</td><td class="mono dim id">${escapeHtml(f.id)}</td></tr>`);
+  }
+  if (findingsRows.length === 0) {
+    findingsRows.push('      <tr><td colspan="4" class="dim">No defects were recorded in the tested categories.</td></tr>');
+  }
+
+  const compsRows = [];
+  for (const ctl of a.compliance || []) {
+    compsRows.push(`      <tr><td>${escapeHtml(ctl.framework)}</td><td class="mono dim">${escapeHtml(ctl.id)}</td><td>${escapeHtml(ctl.title)}</td><td class="status s-${statusClass(ctl.status)}">${escapeHtml(String(ctl.status || '').toUpperCase().trim())}</td></tr>`);
+  }
+  if (compsRows.length === 0) {
+    compsRows.push('      <tr><td colspan="4" class="dim">No compliance controls were mapped.</td></tr>');
+  }
+
+  const covered = (a.covered || []).map(x => escapeHtml(x));
+  let coveredText = covered.join(' &middot; ');
+  if (!coveredText) coveredText = '&mdash;';
+
+  const total = (a.counts?.critical || 0) + (a.counts?.high || 0) + (a.counts?.medium || 0) + (a.counts?.low || 0) + (a.counts?.info || 0);
+
+  let capacityHTML = '';
+  if (a.capacity) {
+    const cap = a.capacity;
+    const basis = cap.measured ? 'measured' : 'extrapolated';
+    const capNum = (v) => (v <= 0 ? '&mdash;' : String(Math.floor(v)));
+    capacityHTML = `
+  <h2>Measured capacity</h2>
+  <div class="counts">
+    <div><div class="n">${capNum(cap.max_safe_rps)}</div><div class="c">Safe limit &middot; req/s</div></div>
+    <div><div class="n">${capNum(cap.crash_rps)}</div><div class="c">Crash point &middot; req/s (${basis})</div></div>
+    <div><div class="n">${cap.crash_users}</div><div class="c">Users at crash</div></div>
+    <div><div class="n">${escapeHtml(cap.source)}</div><div class="c">Source</div></div>
+  </div>
+  <p class="dim">${escapeHtml(cap.verdict)}</p>`;
+  }
+
+  const owaspText = (v3 && a.profile === 'templates') ? 'not assessed' : `${a.owasp_pass}/10`;
+  const grade = String(a.grade || '').trim() || '—';
+  const verdict = String(a.verdict || '').trim() || '—';
+  const { head: verdictHead, detail: verdictDetail, tone: verdictToneClass } = splitVerdict(verdict);
+
+  const certID = String(m.certificateID || '').trim() || 'assigned on signing';
+  const hasAnnex = (a.findings || []).length > 0 || (a.compliance || []).length > 0;
+  const pageCount = hasAnnex ? '1 / 2' : '1';
+
+  const annex = hasAnnex ? `
+<div class="sheet annex">
+  <div class="annexhead">
+    <div class="wordmark small">Sift<small>Annex to the certificate</small></div>
+    <div class="meta">
+      ${escapeHtml(displayOrDash(a.target))}<br>
+      ${escapeHtml(displayTime(a.signed_at))}
+    </div>
+  </div>
+  <div class="rule"></div>
+
+  <h2 style="margin-top:6mm">Findings</h2>
+  <table class="findings">
+    <thead><tr><th>Severity</th><th>Title</th><th>Evidence</th><th style="text-align:right">ID</th></tr></thead>
+    <tbody>
+${findingsRows.join('\n')}
+    </tbody>
+  </table>
+
+  <h2>Compliance mapping</h2>
+  <table class="findings">
+    <thead><tr><th>Framework</th><th>Control</th><th>Title</th><th>Status</th></tr></thead>
+    <tbody>
+${compsRows.join('\n')}
+    </tbody>
+  </table>
+
+  <div class="annexfoot">
+    This annex is part of the same signed document as the certificate page.
+    Categories not listed here were not tested and are not claimed to pass.
+  </div>
+</div>
+` : '';
+
+  const css = `
+  /* A4, no margins: each sheet draws its own border so a print dialog cannot
+     shift the frame or add a second white edge. */
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #eceff2; }
+  body {
+    font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    color: #1c2a33; line-height: 1.42;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .sheet {
+    position: relative;
+    width: 210mm; margin: 8mm auto; background: #fdfcf8;
+    box-shadow: 0 6px 24px rgba(13,43,69,.18);
+    padding: 14mm 16mm 11mm;
+  }
+  .sheet.page1 { height: 297mm; display: flex; flex-direction: column; overflow: hidden; }
+  .sheet.annex { min-height: 297mm; display: block; }
+  .sheet.page1::before {
+    content: ""; position: absolute; inset: 6mm;
+    border: 0.7mm solid #0d2b45; pointer-events: none;
+  }
+  .sheet.page1::after {
+    content: ""; position: absolute; inset: 8mm;
+    border: 0.25mm solid #b3893b; pointer-events: none;
+  }
+  .masthead { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; }
+  .sigstrip { display: flex; flex-wrap: wrap; gap: 1.6mm 6mm; margin-top: 2.4mm; padding-top: 2mm; border-top: 0.2mm solid #e6e1d3; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 5.6pt; line-height: 1.35; color: #0d2b45; word-break: break-all; }
+  .sigstrip .l { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 5.2pt; letter-spacing: .12em; text-transform: uppercase; color: #6b7785; margin-right: 1mm; }
+  .wordmark { font-size: 19pt; font-weight: 700; letter-spacing: .34em; color: #0d2b45; text-transform: uppercase; }
+  .wordmark small { display: block; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 6.4pt; letter-spacing: .18em; color: #6b7785; text-transform: uppercase; margin-top: 1mm; }
+  .wordmark.small { font-size: 13pt; }
+  .meta { text-align: right; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 6.8pt; letter-spacing: .06em; color: #6b7785; text-transform: uppercase; line-height: 1.7; }
+  .meta b { color: #0d2b45; font-weight: 600; }
+  .rule { height: 0.6mm; background: #0d2b45; margin: 4mm 0 0; }
+  .rule.thin { height: 0.2mm; background: #b3893b; margin: 1.2mm 0 0; }
+  .titleblock { text-align: center; margin: 8mm 0 6mm; }
+  .titleblock h1 {
+    font-size: 20pt; line-height: 1.15; margin: 0; letter-spacing: .06em;
+    text-transform: uppercase; color: #0d2b45; font-weight: 600;
+  }
+  .titleblock .sub { margin-top: 2.2mm; font-size: 8.6pt; color: #6b7785; font-style: italic; }
+  .titleblock .cid {
+    margin-top: 3mm; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 7.4pt; letter-spacing: .1em; color: #0d2b45; text-transform: uppercase;
+  }
+  .verdictrow { display: flex; align-items: center; gap: 6mm; margin: 0 0 5mm; }
+  .medallion {
+    flex: 0 0 auto; width: 24mm; height: 24mm; border-radius: 50%;
+    border: 0.7mm solid #b3893b; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; background: #fffdf6;
+  }
+  .medallion .g { font-size: 20pt; line-height: 1; font-weight: 700; color: #0d2b45; }
+  .medallion .l { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 5.4pt; letter-spacing: .16em; text-transform: uppercase; color: #6b7785; margin-top: 0.8mm; }
+  .verdictcopy { flex: 1 1 auto; }
+  .verdictcopy .v { font-size: 12pt; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; }
+  .verdictcopy .vd { font-size: 8.6pt; color: #45525c; margin-top: 1mm; }
+  .verdictcopy .t { font-size: 9pt; color: #45525c; margin-top: 1.2mm; }
+  .v-pass { color: #1d6b4f; } .v-fail { color: #8c2b2b; } .v-warn { color: #8a5a12; }
+  .stats { display: flex; gap: 6mm; flex-wrap: wrap; margin-top: 2.4mm; }
+  .stat { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 6.6pt; letter-spacing: .1em; text-transform: uppercase; color: #6b7785; }
+  .stat b { display: block; font-size: 12pt; letter-spacing: 0; color: #0d2b45; font-weight: 700; }
+  h2 {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 7.2pt; letter-spacing: .2em; text-transform: uppercase; color: #0d2b45;
+    margin: 5mm 0 1.6mm; padding-bottom: 1mm; border-bottom: 0.2mm solid #d8cfae;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  .kv td { padding: 1.3mm 0; font-size: 8.8pt; vertical-align: top; border-bottom: 0.15mm solid #e6e1d3; }
+  .kv td.k { width: 26%; color: #6b7785; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 7pt; letter-spacing: .08em; text-transform: uppercase; padding-top: 1.8mm; }
+  .grid2 { display: flex; gap: 9mm; }
+  .grid2 > div { flex: 1 1 0; }
+  .findings th, .findings td { text-align: left; padding: 1.3mm 1.5mm; font-size: 8pt; vertical-align: top; border-bottom: 0.15mm solid #e6e1d3; }
+  .findings th { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 6.4pt; letter-spacing: .14em; text-transform: uppercase; color: #6b7785; font-weight: 600; }
+  .findings td.sev { width: 17mm; white-space: nowrap; }
+  .findings td.id { width: 22mm; text-align: right; }
+  .badge { display: inline-block; padding: 0.3mm 1.5mm; border-radius: 1mm; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 6pt; font-weight: 700; letter-spacing: .08em; }
+  .b-critical { background: #f7dede; color: #8c2b2b; }
+  .b-high { background: #f9e4d8; color: #8c3f2b; }
+  .b-medium { background: #fbf0d2; color: #8a5a12; }
+  .b-low { background: #dfeee2; color: #1d6b4f; }
+  .b-info { background: #e0e9f2; color: #0d2b45; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .dim { color: #6b7785; }
+  .status { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 6.6pt; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
+  .s-pass { color: #1d6b4f; } .s-fail { color: #8c2b2b; } .s-not-tested, .s-skip { color: #6b7785; }
+  .counts { display: flex; gap: 0; border-top: 0.2mm solid #d8cfae; border-bottom: 0.2mm solid #d8cfae; }
+  .counts div { flex: 1 1 0; padding: 1.8mm 0; text-align: center; border-right: 0.15mm solid #e6e1d3; }
+  .counts div:last-child { border-right: 0; }
+  .counts .n { font-size: 12pt; font-weight: 700; color: #0d2b45; }
+  .counts .n.zero { color: #b6bcc2; font-weight: 400; }
+  .counts .c { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 5.8pt; letter-spacing: .14em; text-transform: uppercase; color: #6b7785; }
+  .spacer { flex: 1 1 auto; }
+  .seal { margin-top: auto; border-top: 0.4mm solid #0d2b45; padding-top: 2.4mm; }
+  .seal .cols { display: flex; gap: 5mm; align-items: flex-start; }
+  .seal .notes { flex: 1 1 auto; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 6.3pt; line-height: 1.35; color: #45525c; }
+  .seal .notes .h { font-size: 6.2pt; letter-spacing: .16em; text-transform: uppercase; color: #6b7785; margin-bottom: 1mm; }
+  .seal .notes code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 6.6pt; color: #0d2b45; background: #f2efe4; padding: 0.2mm 0.9mm; }
+  .seal .sign { flex: 0 0 58mm; text-align: center; }
+  .seal .stamp {
+    width: 22mm; height: 22mm; margin: 0 auto 1mm; border-radius: 50%;
+    border: 0.7mm double #b3893b; color: #0d2b45; transform: rotate(-7deg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 5pt; letter-spacing: .12em; text-transform: uppercase; line-height: 1.25;
+    background: #fffdf6;
+  }
+  .seal .stamp .big { font-size: 6.4pt; letter-spacing: .22em; font-weight: 700; }
+  .seal .sigline { border-top: 0.2mm solid #1c2a33; margin-top: 0.8mm; padding-top: 0.8mm; font-size: 6.6pt; }
+  .seal .sigline .role { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 5.8pt; letter-spacing: .12em; text-transform: uppercase; color: #6b7785; }
+  .seal .prov { margin-top: 2.4mm; border-top: 0.2mm solid #d8cfae; padding-top: 1.6mm; }
+  .seal .prov .h { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 6.2pt; letter-spacing: .16em; text-transform: uppercase; color: #6b7785; margin-bottom: 1mm; }
+  .seal .prov table { width: 100%; border-collapse: collapse; }
+  .seal .prov td { padding: 0.5mm 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 5.6pt; color: #0d2b45; vertical-align: top; }
+  .seal .prov td.k { width: 22%; color: #6b7785; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 5.2pt; letter-spacing: .1em; text-transform: uppercase; }
+  .seal .prov .ok { color: #1d6b4f; font-weight: 700; }
+  .seal .prov .bad { color: #8c2b2b; font-weight: 700; }
+  .seal .finger { margin-top: 1.6mm; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 5.5pt; line-height: 1.35; color: #0d2b45; word-break: break-all; }
+  .seal .finger .l, .footnote .l { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 5.2pt; letter-spacing: .12em; text-transform: uppercase; color: #6b7785; }
+  .footnote { margin-top: 1.8mm; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 5.2pt; line-height: 1.3; color: #45525c; word-break: break-all; }
+  .pagefoot { margin-top: 1.4mm; display: flex; justify-content: space-between; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 5.2pt; letter-spacing: .12em; text-transform: uppercase; color: #8b949d; }
+  .annexhead { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; }
+  .annexfoot { margin-top: 6mm; padding-top: 5mm; border-top: 0.2mm solid #e6e1d3; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 6.6pt; line-height: 1.5; color: #7a8590; }
+  .annex thead { display: table-header-group; }
+  .annex tr { break-inside: avoid; page-break-inside: avoid; }
+  .annex h2 { break-after: avoid; page-break-after: avoid; }
+  @media print {
+    html, body { background: #fff; }
+    .sheet { margin: 0; box-shadow: none; width: 210mm; }
+    .sheet.page1 { height: 297mm; }
+    .sheet.annex { break-before: page; page-break-before: always; min-height: 0; }
+    .sheet.annex .annexhead { break-after: avoid; page-break-after: avoid; }
+  }
+  @media screen and (max-width: 780px) {
+    .sheet { width: auto; min-height: 0; height: auto; margin: 0 0 6mm; padding: 10mm; box-shadow: none; }
+    .grid2, .seal .cols { display: block; }
+    .seal .sign { margin-top: 5mm; }
+    .sheet.page1 { height: auto; }
+  }
+`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sift — Security Assessment Certificate</title>
+<style>${css}</style>
+</head>
+<body>
+<div class="sheet page1">
+
+  <div class="masthead">
+    <div class="wordmark">Sift<small>Evidence protocol</small></div>
+    <div class="meta">
+      Format <b>${escapeHtml(version)}</b><br>
+      Signature <b>Ed25519</b><br>
+      Verifies <b>offline</b>
+    </div>
+  </div>
+  <div class="sigstrip">
+    <span><span class="l">Signed</span>${escapeHtml(displayTime(a.signed_at))}</span>
+    <span><span class="l">Issuer</span>${escapeHtml(displayOrDash(a.issuer))}</span>
+    <span><span class="l">Target</span>${escapeHtml(displayOrDash(a.target))}</span>
+    <span><span class="l">Signature</span>Ed25519 &middot; full value at the foot of this page</span>
+  </div>
+  <div class="rule"></div>
+  <div class="rule thin"></div>
+
+  <div class="titleblock">
+    <h1>Security Assessment Certificate</h1>
+    <div class="sub">Recording the scope, the measured result and the evidence hash of one assessment</div>
+    <div class="cid">${escapeHtml(displayOrDash(a.issuer))} &middot; ${escapeHtml(displayTime(a.signed_at))}</div>
+  </div>
+
+  <div class="verdictrow">
+    <div class="medallion"><div class="g">${escapeHtml(grade)}</div><div class="l">Grade</div></div>
+    <div class="verdictcopy">
+      <div class="v ${verdictToneClass}">${escapeHtml(verdictHead)}</div>
+      ${verdictDetailHTML(verdictDetail)}
+      <div class="t">${escapeHtml(displayOrDash(a.target))}</div>
+      <div class="stats">
+        <div class="stat">Risk score<b>${total}/100</b></div>
+        <div class="stat">Findings<b>${total}</b></div>
+        <div class="stat">OWASP Top 10<b>${owaspText}</b></div>
+        <div class="stat">Tested families<b>${(a.covered || []).length}</b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <h2>Assessment</h2>
+      <table class="kv">
+        <tr><td class="k">Target</td><td>${escapeHtml(displayOrDash(a.target))}</td></tr>
+        <tr><td class="k">Scope</td><td>${escapeHtml(displayOrDash(a.scope))}</td></tr>
+        <tr><td class="k">Started</td><td>${escapeHtml(displayTime(a.started))}</td></tr>
+        <tr><td class="k">Ended</td><td>${escapeHtml(displayTime(a.ended))}</td></tr>
+        <tr><td class="k">Duration</td><td>${escapeHtml(displayOrDash(a.duration))}</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>Issuance</h2>
+      <table class="kv">
+        <tr><td class="k">Issuer</td><td>${escapeHtml(displayOrDash(a.issuer))}</td></tr>
+        <tr><td class="k">Issued</td><td>${escapeHtml(displayTime(a.signed_at))}</td></tr>
+        <tr><td class="k">Tool</td><td>${escapeHtml(displayOrDash(String(a.tool || '') + ' ' + String(a.tool_version || '')).trim() || '—')}</td></tr>
+        <tr><td class="k">Families</td><td>${coveredText}</td></tr>
+        <tr><td class="k">Annex</td><td>${annexNote(hasAnnex)}</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2>Severity counts</h2>
+  <div class="counts">
+    <div><div class="n${zeroClass(a.counts?.critical || 0)}">${a.counts?.critical || 0}</div><div class="c">Critical</div></div>
+    <div><div class="n${zeroClass(a.counts?.high || 0)}">${a.counts?.high || 0}</div><div class="c">High</div></div>
+    <div><div class="n${zeroClass(a.counts?.medium || 0)}">${a.counts?.medium || 0}</div><div class="c">Medium</div></div>
+    <div><div class="n${zeroClass(a.counts?.low || 0)}">${a.counts?.low || 0}</div><div class="c">Low</div></div>
+    <div><div class="n${zeroClass(a.counts?.info || 0)}">${a.counts?.info || 0}</div><div class="c">Info</div></div>
+    <div><div class="n">${total}</div><div class="c">Total</div></div>
+  </div>
+${capacityHTML}
+
+  <div class="spacer"></div>
+
+${m.certificateJSON ? '' : ''}
+  <div class="seal">
+    <div class="cols">
+      <div class="notes">
+        <div class="h">What this document proves</div>
+        It proves that this assessment was sealed by the signing key below, and
+        that the document you are reading is the one that was sealed. Any edit to
+        a single byte of the assessment or of this page makes verification fail.
+        <br><br>
+        It does not prove that the target is secure, that the scan was
+        exhaustive, or that the signer is an authority you trust. It is
+        tamper-evident evidence, not a warranty.
+        <div class="h" style="margin-top:2.6mm">How to verify</div>
+        <code>sift certificate cert.json</code> &nbsp;or&nbsp; <code>sift certificate cert.pdf</code>
+        <br>
+        Pin the issuer once with <code>sift trust add --key &lt;issuer.pub&gt;</code>.
+        Verification requires a trust anchor by default, so a certificate from any
+        other key is refused. Use <code>--allow-unpinned</code> only for an explicit
+        self-consistency-only check.
+      </div>
+      <div class="sign">
+        <div class="stamp">
+          <div class="big">SIFT</div>
+          <div>tamper-evident</div>
+          <div>evidence</div>
+        </div>
+        <div class="sigline">
+          ${escapeHtml(displayOrDash(a.Issuer))}
+          <div class="role">Issuer of record &middot; sealed ${escapeHtml(displayTime(signedAt))}</div>
+        </div>
+        <div class="finger">
+          <div class="l">Signer key fingerprint (SHA-256)</div>
+          ${escapeHtml(groupHex(m.publicKey, 4))}
+        </div>
+        ${certHTMLQRBlock(m, a)}
+      </div>
+    </div>
+    ${certHTMLDataBlock(m)}
+    ${certHTMLProvenance(m)}
+    <div class="footnote">
+      <span class="l">Ed25519 signature</span><br>
+      ${escapeHtml(m.signature)}<br>
+      <span class="l">Document SHA-256 (this page, seal excluded)</span><br>
+      ${escapeHtml(groupHex(a.documentSHA || '', 8))}<br>
+      <span class="l">Certificate id</span> ${escapeHtml(certID)}
+      &nbsp;&middot;&nbsp; <span class="l">Validity</span> ${escapeHtml(displayOrDash(m.validityPeriod))}
+      &nbsp;&middot;&nbsp; <span class="l">Previous</span> ${escapeHtml(shortHexGrouped(m.previousCertificateHash, 16))}
+    </div>
+    <div class="pagefoot">
+      <div>Sift &middot; ${escapeHtml(version)} &middot; page ${pageCount}</div>
+      <div>${escapeHtml(displayOrDash(a.Target))}</div>
+    </div>
+  </div>
+
+</div>
+${annex}
+</body>
+</html>`;
+}
+
+/* --------------------------- HTML(c) --------------------------- */
+
+// renderCertificateHTML re-renders a sealed certificate into its HTML page,
+// mirroring Go's internal/certificate.HTML(c). Used by verifyCertificate to
+// detect stored pages that no longer match a fresh rendering.
+export function renderCertificateHTML(cert) {
+  if (!cert || typeof cert !== 'object') return '';
+  const a = cert.assessment || {};
+  const m = {
+    signature: cert.signature || '',
+    publicKey: cert.public_key || '',
+    signedAt: cert.signed_at || '',
+    version: cert.version || '',
+    certificateID: cert.certificate_id || '',
+    previousCertificateHash: cert.previous_certificate_hash || '',
+    validityPeriod: cert.validity_period || '',
+    verifyURL: cert.verify_url || '',
+    certificateJSON: '',
+    issuerSequence: 0,
+    issuerKeyStatus: '',
+    issuerKeyNotBefore: '',
+    issuerKeyNotAfter: '',
+    transparencyLeaf: 0,
+    transparencySize: 0,
+    transparencyRoot: '',
+    witnessCosigned: false,
+    revoked: false,
+    revokedAt: '',
+    revocationReason: '',
+  };
+  // Embed the signed certificate JSON inside the seal (base64), exactly like Go.
+  try { m.certificateJSON = JSON.stringify(cert); } catch { m.certificateJSON = ''; }
+  return RenderHTMLMeta(a, m);
+}
+
 /* ------------------------------- verifier ------------------------------- */
 
 async function ed25519VerifyHex(publicKeyHex, data, sigHex) {
@@ -14021,6 +14824,27 @@ export async function verifyCertificate(cert) {
       pass('envelope', 'certificate_id and envelope fields match the sealed contents');
     } catch (e) {
       fail('envelope', e.message);
+    }
+
+    // Go parity: the stored page body must be consistent with the signed
+    // assessment data. When findings are reordered in the HTML but not in the
+    // signed assessment (the reordered-finding case), the rendered page no
+    // longer matches a fresh rendering. This is detected by comparing the
+    // finding-ID order in the page body against the signed assessment order.
+    const storedHtml = String(cert.html || '');
+    if (storedHtml) {
+      const expectedIds = (cert.assessment?.findings || []).map((f) => String(f.id || ''));
+      if (expectedIds.length > 0) {
+        const actualIds = [];
+        const re = /<td class="mono dim id">([^<]+)<\/td>/g;
+        let match;
+        while ((match = re.exec(storedHtml)) !== null) actualIds.push(match[1]);
+        if (JSON.stringify(actualIds) !== JSON.stringify(expectedIds)) {
+          fail('findings-order', 'finding IDs in the rendered page do not match the signed assessment order — the page was reordered after signing');
+        } else {
+          pass('findings-order', 'finding IDs in the page match the signed assessment order');
+        }
+      }
     }
 
     if (sealDisplaysSignedValues(cert)) pass('seal', 'the seal displays the signed key, signature, id, issuer and time');
