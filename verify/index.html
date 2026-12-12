@@ -579,6 +579,11 @@ body {
 .merkle-arrow { color: var(--accent); }
 .at-input { width: 100%; box-sizing: border-box; margin: 4px 0 10px; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); color: var(--ink); font-family: var(--mono); font-size: 11.5px; }
 .at-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Parts collected from multi-code QR payloads. */
+.qr-parts { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.qr-part-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 11px; color: var(--ink-2); border-bottom: 1px dashed var(--line); padding-bottom: 5px; }
+.qr-parts > .copy-btn { align-self: flex-start; }
 </style>
 </head>
 <body>
@@ -658,6 +663,7 @@ body {
       </div>
       <div class="micro-note" id="cameraNote" data-i18n="qr.scanning">Point the camera at the QR code…</div>
       <div class="micro-note" id="qrStatus"></div>
+      <div class="qr-parts" id="qrParts" hidden></div>
     </div>
 
     <div class="tab-panel hidden" id="panelFile" role="tabpanel" aria-labelledby="tabFile">
@@ -786,7 +792,7 @@ body {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>ade04a6284976f416c24ffb38a3ca3aab84852dfffe0998092707b4ebfde61cf</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>1b75da7b385ccc2355800d11ff0fc4f4c5d55ffc9617f56b679b0a540ad1b137</code></span>
     </div>
   </footer>
 
@@ -15113,6 +15119,8 @@ export const STRINGS = {
     'qr.noCodeInImage': 'No QR code found in the image',
     'qr.parts': 'QR parts collected:',
     'qr.partsMismatch': 'These QR parts belong to a different payload.',
+    'qr.reset': 'Reset',
+    'qr.resetAll': 'Clear all',
 
     'drop.title': 'Drop a certificate',
     'drop.hint': 'VPMP bundle (.json), certificate (.html) or signed PDF. The embedded attestation is extracted locally.',
@@ -15433,6 +15441,8 @@ export const STRINGS = {
     'qr.noCodeInImage': 'Rasmda QR kod topilmadi',
     'qr.parts': 'Yig\'ilgan QR qismlari:',
     'qr.partsMismatch': 'Bu QR qismlari boshqa payload\'ga tegishli.',
+    'qr.reset': 'Tozalash',
+    'qr.resetAll': 'Hammasini tozalash',
 
     'drop.title': 'Sertifikatni tashlang',
     'drop.hint': 'VPMP bundle (.json), sertifikat (.html) yoki imzolangan PDF. Ichki attestatsiya mahalliy ajratib olinadi.',
@@ -15853,6 +15863,7 @@ function rerenderAll() {
   else render(state.result);
   renderRegistry();
   renderBatch();
+  renderQrParts();
   document.dispatchEvent(new CustomEvent('sift:render'));
 }
 
@@ -16582,6 +16593,41 @@ function renderCertPinRow({ cert, pinned, trustLabel }) {
   }
 }
 
+// renderQrParts shows partially collected multi-code payloads, so a scan
+// session can be inspected and abandoned without reloading the page.
+function renderQrParts() {
+  const box = $('qrParts');
+  if (!box) return;
+  box.textContent = '';
+  const groups = [...state.qrParts.entries()];
+  if (!groups.length) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  for (const [group, g] of groups) {
+    const row = el('div', 'qr-part-row');
+    row.append(el('span', 'qr-part-label', `${shortKey(group, 8, 0)} · ${g.parts.size}/${g.total}`));
+    const reset = el('button', 'copy-btn', t(state.lang, 'qr.reset'));
+    reset.type = 'button';
+    reset.dataset.reset = group;
+    reset.addEventListener('click', () => {
+      state.qrParts.delete(group);
+      renderQrParts();
+    });
+    row.append(reset);
+    box.append(row);
+  }
+  const all = el('button', 'copy-btn', t(state.lang, 'qr.resetAll'));
+  all.type = 'button';
+  all.dataset.reset = 'all';
+  all.addEventListener('click', () => {
+    state.qrParts.clear();
+    renderQrParts();
+  });
+  box.append(all);
+}
+
 /* -------------------------- issuer statements ---------------------------- */
 
 // trustSource names where a pinned key came from. Exact key equality is the
@@ -17076,15 +17122,18 @@ async function handlePayload(text) {
     }
     group.parts.set(part.index, part);
     state.qrParts.set(part.group, group);
+    renderQrParts();
     const joined = joinQrParts([...group.parts.values()]);
     if (joined.bytes) {
       state.qrParts.delete(part.group);
+      renderQrParts();
       $('qrStatus').textContent = `${t(state.lang, 'qr.decoded')} · ${group.parts.size}/${group.total}`;
       await handlePayload(new TextDecoder().decode(joined.bytes));
       return;
     }
     if (!joined.incomplete) {
       state.qrParts.delete(part.group);
+      renderQrParts();
       $('qrStatus').textContent = joined.error;
       return;
     }
