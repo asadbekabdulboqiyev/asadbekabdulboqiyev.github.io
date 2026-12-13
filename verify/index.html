@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-A11omoYtygVFLRKUuuwQ6VcvHg0Jbe1U7/SJcOKKuYQ='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-xAxP6EtvxY7BYG803kTwrrYXOaDIIWFys8F0WxyBy2A='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
@@ -825,7 +825,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>2c296350e5d73bfd3b0b2f0f93e4745fb8604c5bf9adcde80e6e04e117333550</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>0700636c33689c72ffd749d7af4974250f96dcd3d91b0067e2f4703a2600a823</code></span>
     </div>
   </footer>
 
@@ -14372,14 +14372,23 @@ function RenderHTMLMetaV4(a, m) {
   if (a.capacity) {
     const cap = a.capacity;
     const basis = cap.measured ? 'measured' : 'extrapolated';
+    // Go marshals the capacity numbers with omitempty, so a zero arrives
+    // as undefined here; Go itself renders the in-memory zero.
     const capNum = (v) => {
+      v = Number(v ?? 0);
       if (v <= 0) return '&mdash;';
+      if (v >= 2 ** 52) return BigInt(v).toString(); // exact double, like %.0f
       const f = Math.floor(v);
       const d = v - f;
       const n = d > 0.5 ? f + 1 : d < 0.5 ? f : f % 2 === 0 ? f : f + 1;
       return String(n);
     };
-    capacityLine = `<p class="fine">CAPACITY <b>${capNum(cap.max_safe_rps)} req/s safe</b> · crash at <b>${capNum(cap.crash_rps)} req/s</b> (${basis}) · <b>${cap.estimated_crash_users} users</b> · ${escapeHtml(displayOrDash(cap.source))}</p>`;
+    const capInt = (v) => {
+      v = Number(v ?? 0);
+      if (Math.abs(v) >= 2 ** 52) return BigInt(v).toString();
+      return String(v);
+    };
+    capacityLine = `<p class="fine">CAPACITY <b>${capNum(cap.max_safe_rps)} req/s safe</b> · crash at <b>${capNum(cap.crash_rps)} req/s</b> (${basis}) · <b>${capInt(cap.estimated_crash_users)} users</b> · ${escapeHtml(displayOrDash(cap.source))}</p>`;
   }
 
   const page1 = `<!DOCTYPE html>
@@ -15118,8 +15127,11 @@ function RenderHTMLMeta(a, m) {
     const cap = a.capacity;
     const basis = cap.measured ? 'measured' : 'extrapolated';
     // capNum reproduces Go's fmt.Sprintf("%.0f", v): nearest, ties to even.
+    // omitempty means a zero capacity arrives as undefined; Go renders zero.
     const capNum = (v) => {
+      v = Number(v ?? 0);
       if (v <= 0) return '&mdash;';
+      if (v >= 2 ** 52) return BigInt(v).toString();
       const f = Math.floor(v);
       const d = v - f;
       const n = d > 0.5 ? f + 1 : d < 0.5 ? f : f % 2 === 0 ? f : f + 1;
@@ -15130,7 +15142,7 @@ function RenderHTMLMeta(a, m) {
   <div class="counts">
     <div><div class="n">${capNum(cap.max_safe_rps)}</div><div class="c">Safe limit &middot; req/s</div></div>
     <div><div class="n">${capNum(cap.crash_rps)}</div><div class="c">Crash point &middot; req/s (${basis})</div></div>
-    <div><div class="n">${cap.estimated_crash_users}</div><div class="c">Users at crash</div></div>
+    <div><div class="n">${Number(cap.estimated_crash_users ?? 0)}</div><div class="c">Users at crash</div></div>
     <div><div class="n">${escapeHtml(displayOrDash(cap.source))}</div><div class="c">Source</div></div>
   </div>
   <p class="dim">${escapeHtml(cap.verdict)}</p>`;
