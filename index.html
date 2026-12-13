@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-6ScOqnEZeNajUmS2w4Vru3B7nKBVywrdFP0h6jH5G7g='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-op2fQt6nqL0Y4FgjMioWQQViqaq0/o+mbXWRKsikwag='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
@@ -825,7 +825,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>4ab16d4baa841f5a75d844f4cd25fd8a99d240d48b984af3fc31f730fa1f4f19</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>d149722f902f728d51a19dac98c6bf241885c6761f47e814425352b6fc369b7f</code></span>
     </div>
   </footer>
 
@@ -16778,7 +16778,9 @@ export const STRINGS = {
     'verdict.errorSub': 'The input could not be turned into a verifiable certificate.',
     'ref.document': 'Document SHA-256',
     'ref.loaded': 'Loaded certificate',
-    'ref.loadedMatch': 'matches this reference',
+    'ref.loadedMatch': 'matches this reference (id and document hash)',
+    'ref.loadedShaMismatch': 'id matches, but the document hash does NOT',
+    'ref.loadedIdMismatch': 'does NOT match this reference',
 
     'meta.issuer': 'Issuer',
     'meta.timestamp': 'Signed at',
@@ -17116,6 +17118,9 @@ const state = {
   lastDurationMs: 0,
   mode: 'vpmp',
   cert: null,
+  // The last scanned QR reference, kept so a loaded certificate can be
+  // checked against it (the QR carries only the id and document hash).
+  qrRef: null,
   issuer: null,
   issuerAt: '',
   qrParts: new Map(),
@@ -17936,6 +17941,16 @@ function renderCertFacts({ cert, pinned, trustLabel }) {
     [t(state.lang, 'cert.validity'), cert.validity_period || ''],
     [t(state.lang, 'cert.trust'), pinned ? t(state.lang, 'trust.pinned') : t(state.lang, 'meta.unpinned')],
   ];
+  if (state.qrRef) {
+    const qr = state.qrRef;
+    const idMatch = !qr.id || cert.certificate_id === qr.id;
+    const loadedSha = String(cert.assessment?.document_sha || '').trim().toLowerCase();
+    const qrSha = String(qr.sha || '').trim().toLowerCase();
+    const shaMatch = !qr.sha || !loadedSha ? null : loadedSha === qrSha;
+    let label = t(state.lang, 'ref.loadedIdMismatch');
+    if (idMatch) label = shaMatch === false ? t(state.lang, 'ref.loadedShaMismatch') : t(state.lang, 'ref.loadedMatch');
+    rows.push([t(state.lang, 'ref.loaded'), label]);
+  }
   for (const [k, v] of rows) {
     const row = el('div');
     row.append(el('dt', null, k), el('dd', null, v || '—'));
@@ -18558,6 +18573,7 @@ async function handlePayload(text) {
     return;
   }
   if (parsed.certificateRef) {
+    state.qrRef = parsed.certificateRef;
     state.result = { kind: 'reference', reference: parsed.certificateRef };
     render(state.result);
     return;
