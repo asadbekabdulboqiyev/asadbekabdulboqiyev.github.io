@@ -824,7 +824,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>a1639751dd252bd53367e3fc0761c86b9ede839f529ec9efa2e96df492f54a91</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>05939d12f9de43fa8f3322afd38a96cf294e62e3e7114ea2e8c9961fe9f85af0</code></span>
     </div>
   </footer>
 
@@ -12851,7 +12851,7 @@ export function parsePayloadText(raw, depth = 0) {
   if (!text) return { error: 'empty payload' };
   if (depth > 3) return { error: 'payload nests too deeply' };
 
-  if (/^https?:\/\//i.test(text) || /^[?#]/.test(text) || /#vpmp=|#bundle=|[?&]bundle=/.test(text)) {
+  if (/^https?:\/\//i.test(text) || /^[?#]/.test(text) || /#(vpmp|bundle|det)=|[?&](bundle|digest)=/.test(text)) {
     return parseUrlPayload(text, depth);
   }
   if (text.startsWith('{')) return fromJson(text);
@@ -18070,6 +18070,8 @@ function renderRegistry() {
     if (e.source !== 'shipped') {
       const rm = el('button', 'copy-btn', t(state.lang, 'registry.remove'));
       rm.type = 'button';
+      rm.dataset.remove = e.key;
+      rm.setAttribute('aria-label', `${t(state.lang, 'registry.remove')} ${shortKey(keyFingerprint(e.key) || e.key)}`);
       rm.addEventListener('click', () => removePin(e.key, e.source));
       row.append(rm);
     }
@@ -18222,7 +18224,15 @@ async function handleFiles(fileList) {
     if (solo) {
       state.samplesText = solo.samplesText;
       await verifyNow();
+      return;
     }
+    // A decoded QR image already rendered its own verdict (handlePayload), so
+    // keep it: multi-part reassembly ends in VERIFIED here, with no bundle in
+    // this drop to re-verify.
+    if (parsed.some((p) => p.source === 'qr-image')) return;
+    // Nothing usable in the drop: never leave the previous verdict standing,
+    // or a rejected file would look like it had passed.
+    render({ kind: 'error', reason: notes.join(' · ') });
     return;
   }
 
