@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-sa3UXrxlFYVUqmhopCe+rWUd2MVL1HnvMyNFzlh7A8Y='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-DRikvBKIFKGVSlz6BkOyBn7ShaUP49og/JtvS8u1d6Y='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
@@ -825,7 +825,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>4be6edf24aed4e1c4643e629cd4e5023fdf78f1171c857aee233670f4bc99282</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>e870c80ef648bf54d3add3ac409906fbcf225e63e3f254a98f8b8c73f74ff8f5</code></span>
     </div>
   </footer>
 
@@ -15082,7 +15082,7 @@ function certHTMLProvenance(m) {
     } else if (m.issuerKeyNotBefore) {
       window = `from ${m.issuerKeyNotBefore}`;
     }
-    add('Issuer statement', `sequence ${m.issuerSequence} · ${escapeHtml(m.issuerKeyStatus || '—')} · ${window}`);
+    add('Issuer statement', `sequence ${m.issuerSequence} · ${escapeHtml(m.issuerKeyStatus || '—')} · ${escapeHtml(window)}`);
   } else {
     add('Issuer statement', 'none attached');
   }
@@ -15094,7 +15094,7 @@ function certHTMLProvenance(m) {
   }
   if (m.revoked) {
     const reason = m.revocationReason || 'no reason given';
-    add('Revocation', `<span class="bad">REVOKED</span> at ${displayOrDash(m.revokedAt)} (${escapeHtml(reason)})`);
+    add('Revocation', `<span class="bad">REVOKED</span> at ${escapeHtml(displayOrDash(m.revokedAt))} (${escapeHtml(reason)})`);
   } else {
     add('Revocation', '<span class="ok">active</span> · no revocation statement');
   }
