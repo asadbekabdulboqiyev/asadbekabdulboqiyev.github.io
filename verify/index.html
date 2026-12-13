@@ -824,7 +824,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>05939d12f9de43fa8f3322afd38a96cf294e62e3e7114ea2e8c9961fe9f85af0</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>2fcdfe0814d6e4b216da39ad941a7dd96bcfdd1a2922414521a34e90d826e150</code></span>
     </div>
   </footer>
 
@@ -12990,6 +12990,18 @@ function fromJson(text) {
   if (v && v.format === BUNDLE_FORMAT) {
     return { bundleText: text, samplesText: null, source: 'bundle' };
   }
+  // The seal's verification QR carries a certificate *reference* (id, document
+  // hash, target), not evidence: it must be explained, never "verified".
+  if (v && typeof v === 'object' && v.type === 'sift.certificate') {
+    return {
+      certificateRef: {
+        id: String(v.id || '').trim(),
+        sha: String(v.sha || '').trim(),
+        target: String(v.target || '').trim(),
+      },
+      source: 'certificate-reference',
+    };
+  }
   if (v && typeof v === 'object' && v.bundle) {
     const bundleText = typeof v.bundle === 'string' ? v.bundle : JSON.stringify(v.bundle);
     let samplesText = null;
@@ -13033,6 +13045,34 @@ export async function extractAttestation(fileName, bytes) {
 
 export function extractFromHtml(html) {
   const s = String(html ?? '');
+
+  // 0. A printable certificate page embeds the signed certificate JSON in its
+  //    seal (<script type="application/sift-certificate+json">). The seal is
+  //    outside the document hash, so the embedded copy is exactly what the
+  //    verifier checks: signature, document hash and seal.
+  const certRe = /<script\b[^>]*type=["']application\/sift-certificate\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  const certMatch = [...s.matchAll(certRe)].pop();
+  if (certMatch) {
+    const tag = certMatch[0].slice(0, certMatch[0].indexOf('>'));
+    let payload = certMatch[1].trim();
+    if (payload) {
+      try {
+        if (/data-encoding=["']base64["']/i.test(tag)) {
+          const bin = atob(payload);
+          const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+          payload = new TextDecoder().decode(bytes);
+        } else {
+          payload = payload.replace(/\\u003c/g, '<').replace(/\\u003e/g, '>').replace(/\\u0026/g, '&');
+        }
+        const v = JSON.parse(payload);
+        if (v && typeof v === 'object' && /^ss-cert\//.test(String(v.version || ''))) {
+          return { certificate: v, source: 'html-certificate' };
+        }
+      } catch {
+        /* not a readable certificate: fall through to the bundle paths */
+      }
+    }
+  }
 
   // 1. The canonical embedding: <script type="application/vpmp+json">…
   const scriptRe = /<script\b[^>]*type=["']application\/vpmp([^"']*)["'][^>]*>([\s\S]*?)<\/script>/gi;
@@ -16204,9 +16244,15 @@ export const STRINGS = {
     'verdict.detached-invalid': 'SIGNATURE INVALID',
     'verdict.detached-invalidTitle': 'DETACHED SIGNATURE',
     'verdict.detached-invalidSub': 'The Ed25519 signature does not verify over the supplied digest with the supplied issuer key.',
+    'verdict.reference': 'REFERENCE',
+    'verdict.referenceTitle': 'QR POINTS AT A CERTIFICATE',
+    'verdict.referenceSub': 'This QR carries the certificate id and document hash only: no signature, so it cannot be verified by itself. Open the certificate file (or scan its multi-part QR) to verify it.',
     'verdict.error': 'ERROR',
     'verdict.errorTitle': 'COULD NOT VERIFY',
     'verdict.errorSub': 'The input could not be turned into a verifiable certificate.',
+    'ref.document': 'Document SHA-256',
+    'ref.loaded': 'Loaded certificate',
+    'ref.loadedMatch': 'matches this reference',
 
     'meta.issuer': 'Issuer',
     'meta.timestamp': 'Signed at',
@@ -16675,6 +16721,7 @@ const VERDICT_STATE = {
   invalid: 'invalid',
   'detached-valid': 'detached-valid',
   'detached-invalid': 'detached-invalid',
+  reference: 'unpinned',
   error: 'error',
 };
 
@@ -16684,6 +16731,7 @@ const SEAL_GLYPH = {
   invalid: '✕',
   'detached-valid': '≈',
   'detached-invalid': '✕',
+  reference: '≡',
   error: '?',
 };
 
@@ -16793,6 +16841,15 @@ function metaEntries(r) {
   if (r.report?.workers_count !== undefined) out.push([t(state.lang, 'meta.workers'), String(r.report.workers_count)]);
   if (state.lastDurationMs) out.push([t(state.lang, 'meta.verifyTime'), `${state.lastDurationMs.toFixed(1)} ms`]);
   if (r.kind === 'unpinned') out.push([t(state.lang, 'meta.fingerprint'), shortKey(issuer.fingerprint)]);
+  if (r.reference) {
+    if (r.reference.id) out.push([t(state.lang, 'cert.id'), r.reference.id]);
+    if (r.reference.sha) out.push([t(state.lang, 'ref.document'), r.reference.sha]);
+    if (r.reference.target) out.push([t(state.lang, 'meta.target'), r.reference.target]);
+    const loaded = state.cert;
+    if (loaded && r.reference.id && loaded.certificate_id === r.reference.id) {
+      out.push([t(state.lang, 'ref.loaded'), t(state.lang, 'ref.loadedMatch')]);
+    }
+  }
   return out;
 }
 
@@ -17963,6 +18020,11 @@ async function handlePayload(text) {
   const parsed = parsePayloadText(text);
   if (parsed.error) {
     state.result = { kind: 'error', reason: parsed.error };
+    render(state.result);
+    return;
+  }
+  if (parsed.certificateRef) {
+    state.result = { kind: 'reference', reference: parsed.certificateRef };
     render(state.result);
     return;
   }
