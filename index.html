@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-op2fQt6nqL0Y4FgjMioWQQViqaq0/o+mbXWRKsikwag='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-zlKpTLeprZPYI4IfTqUVHKQrbTzRZtnBjPuuRttKYLY='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
@@ -825,7 +825,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>d149722f902f728d51a19dac98c6bf241885c6761f47e814425352b6fc369b7f</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>cbb3a10c821167cd85e0a24d040aacb094d485184513c5f7ff795f0daf6c3d92</code></span>
     </div>
   </footer>
 
@@ -17823,6 +17823,11 @@ function renderCertificate() {
     [t(state.lang, 'cert.id'), cert.certificate_id || ''],
   ]);
 
+  // The certificate has its own inspector content (steps, facts, pin row);
+  // the section itself is shared with bundle results and must be opened here.
+  $('inspector').hidden = false;
+  $('errorsWrap').hidden = true;
+  $('warningsWrap').hidden = true;
   renderCertSteps(s);
   renderCertFacts(s);
   renderCertChecks(result);
