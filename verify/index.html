@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-1AWjg4ZP4rcP24HEB+t7SUvarNKI0+3uhMDw4CcJwW4='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-L9H6rCR/g+jLY6nyvjqcyfM72eitN4AxWDlLs5YjnLo='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
@@ -825,7 +825,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>33e5241b4fd69e0299841116d79f90ab053add6896450d18b30faa9ee6a85c81</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>68f28c8da9130c67b9f9d7973ae5dcdc7963f50c119664139e7b98aaecfaf51a</code></span>
     </div>
   </footer>
 
@@ -13983,7 +13983,8 @@ export function parseRFC3339Nano(s) {
 // parseGoDuration parses Go's duration syntax ("1h2m3.5s", "250ms") into
 // nanoseconds, truncating fractions exactly like time.ParseDuration.
 export function parseGoDuration(s) {
-  const text = String(s || '').trim();
+  // No trimming: time.ParseDuration rejects surrounding spaces.
+  const text = String(s ?? '');
   if (!text) return null;
   let i = 0;
   let neg = false;
@@ -13991,6 +13992,8 @@ export function parseGoDuration(s) {
     neg = text[i] === '-';
     i++;
   }
+  // Special case: after the sign, a bare "0" is zero (Go does this).
+  if (text.slice(i) === '0') return 0n;
   if (i >= text.length) return null;
   const units = { ns: 1n, us: 1000n, 'µs': 1000n, 'μs': 1000n, ms: 1_000_000n, s: 1_000_000_000n, m: 60_000_000_000n, h: 3_600_000_000_000n };
   let total = 0n;
@@ -13999,14 +14002,15 @@ export function parseGoDuration(s) {
     while (j < text.length && /[0-9.]/.test(text[j])) j++;
     if (j === i) return null;
     const num = text.slice(i, j);
+    // At most one dot, at least one digit: "1.", ".5" and "1.5" are Go
+    // numbers; "1.5.5" is not (Go rejects it).
+    if (!/^\d*(?:\.\d*)?$/.test(num) || !/\d/.test(num)) return null;
     let k = j;
     while (k < text.length && /[a-zµμ]/.test(text[k])) k++;
     const unit = text.slice(j, k);
     const mult = units[unit];
     if (mult === undefined) return null;
     const [whole, frac = ''] = num.split('.');
-    if (frac.length > 0 && !/^\d+$/.test(frac)) return null;
-    if (!/^\d*$/.test(whole) || (whole === '' && frac === '')) return null;
     const scale = 10n ** BigInt(frac.length);
     total += BigInt(whole || '0') * mult + (BigInt(frac || '0') * mult) / scale;
     i = k;
