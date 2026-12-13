@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-NMC+cBOgsvy2CXnfjstlRGmkWzHbJj7hZfnfoiV5iUo='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-HuNZHE43LdA3C7CYolOS4Y8jbojGq4VrVLQbHLQzE7M='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
@@ -825,7 +825,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>bf04da7de5a75502713e986e261f2a0630fd70396a6fb5d377f12e9deda9fa6f</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>8a57ada2b996f59f560d072e60cb8f6e74bbaaae0f81eaa1222187dbc735bf4c</code></span>
     </div>
   </footer>
 
@@ -12957,9 +12957,10 @@ export function parseUrlPayload(raw, depth = 0) {
   }
 
   // Compact detached form: one 256-hex field (digest|signature|issuer).
-  // It is the only complete signature that fits in a version-10 QR code
-  // (261 bytes against a 268-byte byte-mode capacity), so a printed code can
-  // carry a real Ed25519 signature instead of a truncated one.
+  // A complete Ed25519 signature plus digest and key is 128 bytes; hex is
+  // 256 characters. That is more than a version-10 QR holds at EC M
+  // (213 bytes, measured), so a printed code carrying it needs a larger
+  // QR version than the seal encoder currently supports.
   const compact = get('det');
   if (compact) {
     const clean = String(compact).trim().toLowerCase();
