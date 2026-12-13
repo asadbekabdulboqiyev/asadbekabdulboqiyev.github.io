@@ -824,7 +824,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>a7df5ce7ae12460f0066b59f78d594f7951a8ca64dbb1ec4390fdde550c7925e</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>28a22ba0f26ad3fe5c5c236ab77bbf6695b16b1e578bbb8ca668267b8bca069e</code></span>
     </div>
   </footer>
 
@@ -14203,7 +14203,8 @@ const V4_STYLE = `
   .side .emblem .ring { fill: none; stroke: #e8cf85; stroke-width: 0.45; }
   .side .emblem .ring-2 { fill: none; stroke: #f6efdc; stroke-width: 0.2; opacity: .7; }
   .side .emblem .tick { stroke: #e8cf85; stroke-width: 0.2; opacity: .85; }
-  .side .emblem .glyph { fill: #f6efdc; font-family: "Iowan Old Style", Palatino, Georgia, serif; font-size: 26px; font-weight: 700; }
+  .side .emblem .glyph { fill: #f6efdc; font-family: "Iowan Old Style", Palatino, Georgia, serif; font-size: 22px; font-weight: 700; }
+  .side .emblem .sub { fill: #c9b16a; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 3.6px; letter-spacing: 1.1px; }
   .side .grade { font-size: 42pt; line-height: 1; font-weight: 700; color: #f6efdc; }
   .side .grade-l { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 5.6pt; letter-spacing: .3em; text-transform: uppercase; color: #c9b16a; margin-top: 1.2mm; }
   .side .v { font-size: 13pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #e8cf85; margin: 5mm 10mm 0; }
@@ -14276,7 +14277,7 @@ const V4_STYLE = `
   .matrix .c.pass .st { color: #1d6b4f; } .matrix .c.fail .st { color: #a32626; } .matrix .c.other .st { color: #66707c; }
 `;
 
-function v4Emblem() {
+function v4Emblem(grade) {
   let ticks = '';
   const n = 96;
   for (let i = 0; i < n; i++) {
@@ -14290,7 +14291,8 @@ function v4Emblem() {
     ` + ticks + `
     <circle class="ring-2" cx="50" cy="50" r="37.5"/>
     <circle class="ring" cx="50" cy="50" r="35" style="stroke-width:.2"/>
-    <text class="glyph" x="50" y="53" text-anchor="middle">S</text>
+    <text class="glyph" x="50" y="50" text-anchor="middle">${escapeHtml(grade)}</text>
+    <text class="sub" x="50" y="62" text-anchor="middle">GRADE</text>
   </svg>`;
 }
 
@@ -14319,38 +14321,6 @@ function v4FindingHeightMM(f, v3) {
   if (f.remediation) evidence += '\nfix: ' + f.remediation;
   for (const ref of f.references || []) evidence += '\n' + ref;
   return 3.2 + 3.0 * (v4EstimateLines(title, 118) + v4EstimateLines(evidence, 124));
-}
-
-function v4ChunkFindings(findings, v3, budgetMM) {
-  const sheets = [];
-  let cur = [];
-  let used = 0;
-  for (const f of findings) {
-    const h = v4FindingHeightMM(f, v3);
-    if (cur.length > 0 && used + h > budgetMM) {
-      sheets.push(cur);
-      cur = [];
-      used = 0;
-    }
-    cur.push(f);
-    used += h;
-  }
-  if (cur.length > 0) sheets.push(cur);
-  return sheets;
-}
-
-function v4ChunkCompliance(comps, budgetMM) {
-  const per = 3.4;
-  let max = Math.trunc(budgetMM / per);
-  if (max < 1) max = 1;
-  const sheets = [];
-  let rest = comps.slice();
-  while (rest.length > max) {
-    sheets.push(rest.slice(0, max));
-    rest = rest.slice(max);
-  }
-  if (rest.length > 0) sheets.push(rest);
-  return sheets;
 }
 
 function v4FindingCard(f, v3) {
@@ -14422,9 +14392,7 @@ function RenderHTMLMetaV4(a, m) {
   <div class="side">
     <div class="in">
       <div class="brand">SIFT<small>Evidence protocol</small></div>
-      <div class="emblem">${v4Emblem()}</div>
-      <div class="grade">${escapeHtml(grade)}</div>
-      <div class="grade-l">Grade</div>
+      <div class="emblem">${v4Emblem(grade)}</div>
       <div class="v ${verdictTone}">${escapeHtml(verdictHead)}</div>
       <div class="vd">${escapeHtml(verdictDetail)}</div>
       <div class="risk">Risk score<b>${a.risk_score}/100</b></div>
@@ -14513,9 +14481,37 @@ ${capacityLine}
 
   if (!hasAnnex) return page1 + `</body>\n</html>`;
 
-  const findings = v4ChunkFindings(a.findings || [], v3, 152);
-  const comps = v4ChunkCompliance(a.compliance || [], 152);
-  const totalSheets = findings.length + comps.length;
+  const annexBudget = 152.0;
+  const sheets = [];
+  let cur = { findings: [], comps: [] };
+  let used = 0;
+  for (const f of a.findings || []) {
+    const h = v4FindingHeightMM(f, v3);
+    if ((cur.findings.length > 0 || cur.comps.length > 0) && used + h > annexBudget) {
+      sheets.push(cur);
+      cur = { findings: [], comps: [] };
+      used = 0;
+    }
+    cur.findings.push(f);
+    used += h;
+  }
+  let compStarted = false;
+  for (const ctl of a.compliance || []) {
+    let need = 3.4;
+    if (!compStarted) need = 9.0 + 3.4;
+    if ((cur.findings.length > 0 || cur.comps.length > 0) && used + need > annexBudget) {
+      sheets.push(cur);
+      cur = { findings: [], comps: [] };
+      used = 0;
+      compStarted = false;
+      need = 9.0 + 3.4;
+    }
+    cur.comps.push(ctl);
+    used += need;
+    compStarted = true;
+  }
+  if (cur.findings.length > 0 || cur.comps.length > 0) sheets.push(cur);
+  const totalSheets = sheets.length;
   let annex = '';
   let sheet = 0;
   const annexHead = (kind) => {
@@ -14542,28 +14538,31 @@ ${capacityLine}
 </div>
 `;
   };
-  for (const chunk of findings) {
-    annexHead('Findings');
-    annex += `    <h2>Findings</h2>
+  for (const sh of sheets) {
+    let kind = 'Findings';
+    if (sh.findings.length === 0) kind = 'Compliance';
+    else if (sh.comps.length > 0) kind = 'Findings &amp; compliance';
+    annexHead(kind);
+    if (sh.findings.length > 0) {
+      annex += `    <h2>Findings</h2>
 `;
-    for (const f of chunk) annex += v4FindingCard(f, v3);
-    annexFoot();
-  }
-  for (const chunk of comps) {
-    annexHead('Compliance');
-    annex += `    <h2>Compliance mapping</h2>
+      for (const f of sh.findings) annex += v4FindingCard(f, v3);
+    }
+    if (sh.comps.length > 0) {
+      annex += `    <h2>Compliance mapping</h2>
     <div class="matrix">
 `;
-    for (const ctl of chunk) {
-      let cls = 'other';
-      const sc = statusClass(ctl.status);
-      if (sc === 'pass') cls = 'pass';
-      else if (sc === 'fail') cls = 'fail';
-      annex += `      <div class="c ${cls}"><span>${escapeHtml(ctl.framework)} &middot; ${escapeHtml(ctl.id)} &middot; ${escapeHtml(ctl.title)}</span><span class="st">${escapeHtml(String(ctl.status || '').toUpperCase().trim())}</span></div>
+      for (const ctl of sh.comps) {
+        let cls = 'other';
+        const sc = statusClass(ctl.status);
+        if (sc === 'pass') cls = 'pass';
+        else if (sc === 'fail') cls = 'fail';
+        annex += `      <div class="c ${cls}"><span>${escapeHtml(ctl.framework)} &middot; ${escapeHtml(ctl.id)} &middot; ${escapeHtml(ctl.title)}</span><span class="st">${escapeHtml(String(ctl.status || '').toUpperCase().trim())}</span></div>
+`;
+      }
+      annex += `    </div>
 `;
     }
-    annex += `    </div>
-`;
     annexFoot();
   }
 
