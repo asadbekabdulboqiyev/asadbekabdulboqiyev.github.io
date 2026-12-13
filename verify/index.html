@@ -824,7 +824,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>28a22ba0f26ad3fe5c5c236ab77bbf6695b16b1e578bbb8ca668267b8bca069e</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>6314649a7c0135ce63ec0a908c22897c2e6b0281e6026364f4034d5d0adf2c6f</code></span>
     </div>
   </footer>
 
@@ -14181,7 +14181,7 @@ const V4_STYLE = `
     position: absolute; left: 100mm; right: 13mm; top: 12mm; bottom: 10mm;
     display: flex; flex-direction: column;
   }
-  .sheet::after {
+  .sheet:not(.annex)::after {
     content: ""; position: absolute; left: 93mm; right: 5mm; top: 5mm; bottom: 5mm;
     border: 0.4mm solid #a8842c; outline: 0.2mm solid #a8842c; outline-offset: 1.2mm;
     pointer-events: none;
@@ -14237,8 +14237,8 @@ const V4_STYLE = `
   .seal .notes .h { font-size: 5.4pt; letter-spacing: .16em; text-transform: uppercase; color: #a8842c; margin-bottom: .5mm; }
   .seal .notes code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 5.8pt; color: #0b1f3a; background: #f2efe4; padding: 0 .7mm; }
   .seal .sign { flex: 0 0 40mm; text-align: center; }
-  .seal .stamp { width: 14mm; height: 14mm; margin: 0 auto .6mm; border-radius: 50%; border: 0.5mm double #a8842c; color: #0b1f3a; transform: rotate(-7deg); display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 3.8pt; letter-spacing: .1em; text-transform: uppercase; line-height: 1.2; background: #fffdf6; }
-  .seal .stamp .big { font-size: 5pt; letter-spacing: .2em; font-weight: 700; }
+  .seal .stamp { width: 15mm; height: 15mm; margin: 0 auto .6mm; border-radius: 50%; border: 0.5mm double #a8842c; color: #0b1f3a; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 3.2pt; letter-spacing: .06em; text-transform: uppercase; line-height: 1.15; background: #fffdf6; }
+  .seal .stamp .big { font-size: 4.4pt; letter-spacing: .12em; font-weight: 700; }
   .seal .sigline { border-top: 0.2mm solid #0b1f3a; margin-top: .5mm; padding-top: .5mm; font-size: 5.6pt; }
   .seal .sigline .role { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 4.8pt; letter-spacing: .1em; text-transform: uppercase; color: #66707c; }
   .seal .finger { margin-top: .8mm; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 4.8pt; line-height: 1.25; color: #0b1f3a; word-break: break-all; }
