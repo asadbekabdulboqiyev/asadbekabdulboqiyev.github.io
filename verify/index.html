@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-DRikvBKIFKGVSlz6BkOyBn7ShaUP49og/JtvS8u1d6Y='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-1AWjg4ZP4rcP24HEB+t7SUvarNKI0+3uhMDw4CcJwW4='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
@@ -825,7 +825,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>e870c80ef648bf54d3add3ac409906fbcf225e63e3f254a98f8b8c73f74ff8f5</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>33e5241b4fd69e0299841116d79f90ab053add6896450d18b30faa9ee6a85c81</code></span>
     </div>
   </footer>
 
@@ -13067,11 +13067,23 @@ export function extractFromHtml(html) {
   //    seal (<script type="application/sift-certificate+json">). The seal is
   //    outside the document hash, so the embedded copy is exactly what the
   //    verifier checks: signature, document hash and seal.
-  const certRe = /<script\b[^>]*type=["']application\/sift-certificate\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-  const certMatch = [...s.matchAll(certRe)].pop();
+  //    One rule for every reader: the FIRST script carrying either marker
+  //    wins (the id marker is the legacy form), exactly as the Go extractor
+  //    does. A page with two embedded certificates must not resolve
+  //    differently in Go and here.
+  const certRe = /<script\b[^>]*>[\s\S]*?<\/script>/gi;
+  let certMatch = null;
+  for (const m of s.matchAll(certRe)) {
+    const open = m[0].slice(0, m[0].indexOf('>'));
+    if (/id=["']sift-certificate/i.test(open) || /type=["']application\/sift-certificate\+json["']/i.test(open)) {
+      certMatch = m;
+      break;
+    }
+  }
   if (certMatch) {
     const tag = certMatch[0].slice(0, certMatch[0].indexOf('>'));
-    let payload = certMatch[1].trim();
+    const closeTag = '<' + '/script>';
+    let payload = certMatch[0].slice(certMatch[0].indexOf('>') + 1, certMatch[0].lastIndexOf(closeTag)).trim();
     if (payload) {
       try {
         if (/data-encoding=["']base64["']/i.test(tag)) {
@@ -17736,7 +17748,11 @@ async function handleCertificate(cert) {
     result.revoked = true;
     result.errors.push({ name: 'revoked', detail });
   }
-  const entry = findTrustedIssuer(allTrust(), cert.public_key || '');
+  // Mirror Go's VerifyWithTrust: evaluate the store at the certificate's own
+  // signing time (now when signed_at does not parse), so a retired or
+  // out-of-window key is not shown as trust.
+  const atNs = parseRFC3339Nano(String(cert.signed_at || '').trim()) ?? (BigInt(Date.now()) * 1_000_000n);
+  const entry = lookupTrustAt(allTrust(), cert.public_key || '', atNs);
   state.cert = { cert, result, revocation, pinned: !!entry, demo: !!entry?.demo, trustLabel: entry?.label || '' };
   state.mode = 'cert';
   renderCertificate();
@@ -18593,7 +18609,8 @@ async function retrust() {
   renderRegistry();
   await refreshBatch();
   if (state.mode === 'cert' && state.cert) {
-    const entry = findTrustedIssuer(allTrust(), state.cert.cert.public_key || '');
+    const certAt = parseRFC3339Nano(String(state.cert.cert.signed_at || '').trim()) ?? (BigInt(Date.now()) * 1_000_000n);
+    const entry = lookupTrustAt(allTrust(), state.cert.cert.public_key || '', certAt);
     state.cert.pinned = !!entry;
     state.cert.trustLabel = entry?.label || '';
     renderCertificate();
