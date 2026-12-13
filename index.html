@@ -183,7 +183,7 @@ body {
   margin-bottom: 54px;
 }
 .verdict[data-state="verified"] { border-left-color: var(--ok); }
-.verdict[data-state="unpinned"], .verdict[data-state="detached-valid"] { border-left-color: var(--warn); }
+.verdict[data-state="unpinned"], .verdict[data-state="demo"], .verdict[data-state="detached-valid"] { border-left-color: var(--warn); }
 .verdict[data-state="invalid"], .verdict[data-state="detached-invalid"], .verdict[data-state="error"] { border-left-color: var(--bad); }
 
 .seal { width: 104px; height: 104px; color: var(--muted); align-self: center; }
@@ -196,7 +196,7 @@ body {
   dominant-baseline: central;
 }
 .verdict[data-state="verified"] .seal { color: var(--ok); }
-.verdict[data-state="unpinned"] .seal, .verdict[data-state="detached-valid"] .seal { color: var(--warn); }
+.verdict[data-state="unpinned"] .seal, .verdict[data-state="demo"] .seal, .verdict[data-state="detached-valid"] .seal { color: var(--warn); }
 .verdict[data-state="invalid"] .seal, .verdict[data-state="detached-invalid"] .seal, .verdict[data-state="error"] .seal { color: var(--bad); }
 
 .verdict-copy { min-width: 0; }
@@ -207,6 +207,7 @@ body {
 }
 .verdict[data-state="verified"] .verdict-badge { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
 .verdict[data-state="unpinned"] .verdict-badge,
+.verdict[data-state="demo"] .verdict-badge,
 .verdict[data-state="detached-valid"] .verdict-badge { color: var(--warn); border-color: var(--warn-line); background: var(--warn-bg); }
 .verdict[data-state="invalid"] .verdict-badge,
 .verdict[data-state="detached-invalid"] .verdict-badge,
@@ -824,7 +825,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>6314649a7c0135ce63ec0a908c22897c2e6b0281e6026364f4034d5d0adf2c6f</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>2c296350e5d73bfd3b0b2f0f93e4745fb8604c5bf9adcde80e6e04e117333550</code></span>
     </div>
   </footer>
 
@@ -836,6 +837,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     {
       "key": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
       "label": "Sift Demo Issuer",
+      "demo": true,
       "added_at": "2026-12-01T00:00:00Z"
     }
   ]
@@ -13368,6 +13370,8 @@ export function normalizeTrustStore(store) {
     .filter((e) => e && typeof e.key === 'string' && /^[0-9a-f]{64}$/i.test(e.key.trim()))
     .map((e) => {
       const out = { key: e.key.trim().toLowerCase(), label: String(e.label || ''), added_at: String(e.added_at || '') };
+      // A demo pin is still a pin, but the UI must never call it verified trust.
+      if (e.demo === true) out.demo = true;
       // Statement-derived fields are kept: dropping them would silently turn a
       // pinned key into an eternal hand pin.
       for (const f of extra) if (typeof e[f] === 'string' && e[f]) out[f] = e[f];
@@ -16425,6 +16429,7 @@ export function trustEntries(store) {
     }
     out.push({
       key,
+      demo: e.demo === true,
       label: String(e.label || ''),
       addedAt: String(e.added_at || ''),
       issuer: String(e.issuer || ''),
@@ -16446,6 +16451,7 @@ export function trustStoreDocument(entries) {
     format: TRUST_STORE_FORMAT,
     issuers: entries.map((e) => {
       const o = { key: e.key };
+      if (e.demo) o.demo = true;
       if (e.label) o.label = e.label;
       if (e.addedAt) o.added_at = e.addedAt;
       if (e.issuer) o.issuer = e.issuer;
@@ -16792,6 +16798,9 @@ export const STRINGS = {
     'facts.digestShift': 'Canonical digest changed',
 
     'cert.verified': 'VERIFIED',
+    'cert.demo': 'DEMO',
+    'cert.demoTitle': 'DEMO ISSUER',
+    'cert.demoSub': 'The signature is valid, but the issuer is a demo key whose private half is public in the source code. It proves nothing about identity.',
     'cert.verifiedTitle': 'PINNED TRUST',
     'cert.verifiedSub': 'The certificate seal is valid and the issuer key is in the local trust registry.',
     'cert.unpinned': 'VALID',
@@ -17173,6 +17182,7 @@ const VERDICT_STATE = {
 
 const SEAL_GLYPH = {
   verified: '✓',
+  demo: '◇',
   unpinned: '!',
   invalid: '✕',
   'detached-valid': '≈',
@@ -17682,7 +17692,7 @@ async function handleCertificate(cert) {
     result.errors.push({ name: 'revoked', detail });
   }
   const entry = findTrustedIssuer(allTrust(), cert.public_key || '');
-  state.cert = { cert, result, revocation, pinned: !!entry, trustLabel: entry?.label || '' };
+  state.cert = { cert, result, revocation, pinned: !!entry, demo: !!entry?.demo, trustLabel: entry?.label || '' };
   state.mode = 'cert';
   renderCertificate();
 }
@@ -17701,7 +17711,7 @@ function renderCertificate() {
   const s = state.cert;
   if (!s) return;
   const { cert, result } = s;
-  const stateName = result.valid ? (s.pinned ? 'verified' : 'unpinned') : 'invalid';
+  const stateName = result.valid ? (s.pinned ? (s.demo ? 'demo' : 'verified') : 'unpinned') : 'invalid';
   const revoked = !!result.revoked;
   const verdict = $('verdict');
   verdict.dataset.state = stateName;
