@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-SeA6rEa6qk/Hj55QY1LEc7Mab8cZOALMSQEtj3ZtPG0='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-6ScOqnEZeNajUmS2w4Vru3B7nKBVywrdFP0h6jH5G7g='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
@@ -825,7 +825,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>705783bdace5ae5bc297fed395cd1c0e0327f942f8d00630c2e230c98b350ec3</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>4e6b508994126844970d1e05badfbaeeb525bfe90f9f9dcefd193d90c5a7ea74</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>4ab16d4baa841f5a75d844f4cd25fd8a99d240d48b984af3fc31f730fa1f4f19</code></span>
     </div>
   </footer>
 
@@ -13095,6 +13095,17 @@ export function extractFromHtml(html) {
         }
         const v = JSON.parse(payload);
         if (v && typeof v === 'object' && /^ss-cert\//.test(String(v.version || ''))) {
+          // The visible body must be the signed document, exactly as in Go's
+          // VerifyEmbeddedPage: an edited printout used to verify because
+          // only the embedded JSON was checked.
+          const stored = String(v.html || '');
+          const prefix = (h) => {
+            const i = h.indexOf('<div class="seal">');
+            return i >= 0 ? h.slice(0, i) : h;
+          };
+          if (stored.trim() && prefix(s) !== prefix(stored)) {
+            return { error: 'the visible page was altered after signing: its body does not match the signed document' };
+          }
           return { certificate: v, source: 'html-certificate' };
         }
       } catch {
