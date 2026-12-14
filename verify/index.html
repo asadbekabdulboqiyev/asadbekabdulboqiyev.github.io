@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-I8Dn7oBqqd0Z3eWUlGyPJ4aO4U7eicJEZMCz93CwkGw='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-x60qD0uctTehYr//EkPtXu2gJYtJ52eGrHPbASyjhkA='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
@@ -826,7 +826,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>5d306ccb017861f904d9dd2f39dacb6267a368cf1465f00b036821ca0c54db37</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>4092d217e31719f23aec4d0960ad9f0420b694c68973ef2281d23292910abc9e</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>527cdb6465b1d2880024d20fc9d36723edcba5dde528f984fdc17ec7a17c4c14</code></span>
     </div>
   </footer>
 
@@ -14707,7 +14707,7 @@ ${capacityLine}
         </div>
       </div>
       ${certHTMLDataBlock(m)}
-      ${certHTMLProvenance(m)}
+      ${certHTMLProvenance(m, true)}
       <div class="footnote">
         <span class="l">Ed25519 signature</span>
         ${escapeHtml(m.signature)}<br>
@@ -15276,7 +15276,7 @@ function certHTMLDataBlock(m) {
   return `<script type="application/sift-certificate+json" id="sift-certificate" data-encoding="base64">${encoded}</scr` + `ipt>`;
 }
 
-function certHTMLProvenance(m) {
+function certHTMLProvenance(m, modern = false) {
   const rows = [];
   const add = (label, value) => {
     if (!String(value || '').trim()) return;
@@ -15306,7 +15306,7 @@ function certHTMLProvenance(m) {
     const reason = m.revocationReason || 'no reason given';
     add('Revocation', `<span class="bad">REVOKED</span> at ${escapeHtml(displayOrDash(m.revokedAt))} (${escapeHtml(reason)})`);
   } else {
-    add('Revocation', '<span class="ok">active</span> · no revocation statement');
+    add('Revocation', modern ? '<span class="ok">not revoked here</span> · no revocation statement' : '<span class="ok">active</span> · no revocation statement');
   }
   add('Offline verification', '<code>sift certificate cert.json</code> · <code>sift certificate cert.pdf</code>');
   return `<div class="prov"><div class="h">Cryptographic provenance &amp; trust chain</div><table>${rows.join('')}</table></div>`;
@@ -15890,6 +15890,27 @@ export async function verifyCertificate(cert) {
         pass('seal-template', 'the seal matches the signed template');
       } else {
         fail('seal-template', 'the seal was altered after signing');
+      }
+      // The embedded JSON is normalized out of the template (it carries the
+      // signature), so it is bound separately: it must be this certificate.
+      const block = /<script[^>]*id="sift-certificate"[^>]*>([\s\S]*?)<\/script>/.exec(storedHtml);
+      let inner = null;
+      if (block) {
+        try {
+          const bin = atob(block[1].trim());
+          const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+          inner = JSON.parse(new TextDecoder().decode(bytes));
+        } catch { inner = null; }
+      }
+      if (!inner) {
+        fail('seal-payload', 'the seal carries no readable embedded certificate');
+      } else {
+        try {
+          if (signedPayload(inner) === signedPayload(cert)) pass('seal-payload', 'the embedded certificate matches this one');
+          else fail('seal-payload', 'the embedded certificate does not match this one');
+        } catch (e) {
+          fail('seal-payload', e.message);
+        }
       }
     }
 
