@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-2QV3cqAUjG+HRHK23jiR0viu2l0DRdEbg8mdUR8Aosk='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-bblJ7UBa4Cdn8h1gZdFD5Mg7bzcxb0j+Lnej0Xhb4wo='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
@@ -826,7 +826,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>a98008be0aa72fa05e16cda1bf6b25d2272658df00a778cb1f4054c4c6dfca9f</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>3e2adfbeefd149789c144a6e9cc231866b24f9a6b40b7e604b0aed957d108a2a</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>7cdbb8e1c33cc31bcd80ef38eec446ae9aa7a1d320369b014dae4a309678c210</code></span>
     </div>
   </footer>
 
@@ -14107,8 +14107,26 @@ function sealTemplate(page, signature, certificateID) {
   return n;
 }
 
+// unescapeHTML reverses the entities the Go renderer writes (html.EscapeString
+// produces &amp; &lt; &gt; &#34; &#39;), plus the named quotes and any numeric
+// form, in a single pass like Go's html.UnescapeString: &amp;lt; becomes &lt;,
+// never <.
+function unescapeHTML(s) {
+  return String(s ?? '')
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
 function sealDisplaysSignedValues(c) {
-  const seal = extractSealBlock(c.html || '');
+  // The renderer HTML-escapes displayed text (an issuer may legitimately
+  // contain &, <, > or quotes), so the checks run on the unescaped seal -
+  // the same rule as Go's sealDisplaysSignedValues.
+  const seal = unescapeHTML(extractSealBlock(c.html || ''));
   if (!seal) return false;
   // Exactly the checks Go's sealDisplaysSignedValues performs: every critical
   // signed/displayed value must still be present in the stored seal.
