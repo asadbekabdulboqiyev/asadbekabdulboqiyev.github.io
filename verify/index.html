@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-LnTsKfJqR9FLAgjRCWxzdzVND+qQ6MCDzxlcqgUAjSs='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-mpO9Qc8/1VCfA2H40eXp+8tLDuTqnxUPq6mDHZdQDNA='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
@@ -826,7 +826,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>cddf9169b62c7c66e9f9bc0dd8b18e7080e85771116ee1f9b43942fe83c4c892</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>7febec8696164ee45ccd52fe00e23ab99883edd060e72e890590fd5d0f470329</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>e0497afd9d5f70929b936c521865b22ee069694b495f32499a0279785702f909</code></span>
     </div>
   </footer>
 
@@ -17624,6 +17624,14 @@ export const STRINGS = {
     'meta.fingerprint': 'Key fingerprint',
     'meta.unpinned': 'Not in trust registry',
     'meta.pdfPage': 'Printed page',
+    'v7.format': 'Format',
+    'v7.issuer': 'Issuer',
+    'v7.grade': 'Signed grade',
+    'v7.created': 'Created at',
+    'v7.leaves': 'Leaves',
+    'v7.disclosed': 'disclosed',
+    'v7.root': 'Merkle root',
+    'v7.claims': 'Disclosed claims',
 
     'section.intake': 'Evidence intake',
     'section.pipeline': 'Proof pipeline',
@@ -18213,6 +18221,19 @@ function metaEntries(r) {
   }
   if (r.meta?.createdAt) out.push([t(state.lang, 'meta.timestamp'), r.meta.createdAt]);
   if (r.meta?.target) out.push([t(state.lang, 'meta.target'), r.meta.target]);
+  if (r.redacted) {
+    const v = r.redacted;
+    out.push([t(state.lang, 'v7.format'), v.format]);
+    out.push([t(state.lang, 'v7.issuer'), v.issuer]);
+    out.push([t(state.lang, 'v7.grade'), v.grade]);
+    out.push([t(state.lang, 'v7.created'), v.created_at]);
+    out.push([t(state.lang, 'v7.leaves'), `${v.leaf_count} · ${v.disclosed.length} ${t(state.lang, 'v7.disclosed')}`]);
+    out.push([t(state.lang, 'v7.root'), groupedHex(v.root)]);
+    const claims = v.disclosed.map((d) => `${d.name} = ${d.value}`);
+    const shown = claims.slice(0, 8);
+    if (claims.length > shown.length) shown.push(`+${claims.length - shown.length} more`);
+    out.push([t(state.lang, 'v7.claims'), shown.join(' · ')]);
+  }
   if (r.report?.aggregate) {
     out.push([t(state.lang, 'meta.p99'), fmtNs(r.report.aggregate.p99_ns)]);
     out.push([t(state.lang, 'meta.samples'), r.report.samples_absent ? r.report.aggregate.count : r.report.samples_total]);
@@ -18300,7 +18321,7 @@ function findCheck(report, name) {
 function renderSteps(r) {
   const list = $('steps');
   list.textContent = '';
-  if (!r) return;
+  if (!r || r.v7) return; // a v7 proof has no VPMP pipeline; its checks are the ledger
   const report = r.report || null;
   const meta = r.meta || {};
 
@@ -19505,6 +19526,28 @@ async function handlePayload(text) {
   await verifyNow();
 }
 
+// handleRedacted verifies an ss-cert/v7 selective-disclosure proof. The
+// verdict is the verifier's own: a disclosure is VALID only when its proof
+// recomputes the signed root, and it is VERIFIED only when the embedded key is
+// a pinned issuer.
+async function handleRedacted(bundle) {
+  state.mode = 'redacted';
+  const started = performance.now();
+  const res = await verifyRedactedProof(bundle);
+  state.lastDurationMs = performance.now() - started;
+  const key = String(bundle?.public_key || '').trim().toLowerCase();
+  const entry = key ? lookupTrustAt(allTrust(), key, BigInt(Date.now()) * 1_000_000n) : null;
+  render({
+    kind: res.valid ? (entry ? 'verified' : 'unpinned') : 'invalid',
+    v7: true,
+    redacted: bundle,
+    reason: res.valid ? '' : (res.checks.filter((c) => c.status !== 'PASS').map((c) => `${c.check}: ${c.detail}`)[0] || 'verification failed'),
+    issuer: { key, label: entry?.label || '', fingerprint: key ? keyFingerprint(key) : '' },
+    meta: { createdAt: String(bundle?.created_at || '') },
+    report: { checks: res.checks.map((c) => ({ name: c.check, ok: c.status === 'PASS', detail: c.detail })) },
+  });
+}
+
 /* --------------------------------- trust -------------------------------- */
 
 function loadRememberedPins() {
@@ -19697,6 +19740,10 @@ async function handleFiles(fileList) {
           const v = JSON.parse(new TextDecoder().decode(bytes));
           // A certificate or issuer artifact is identified by its own shape,
           // even when the generic extractor thought it saw something else.
+          if (v && typeof v === 'object' && String(v.format || '') === REDACTED_FORMAT) {
+            parsed.push({ name: f.name, redacted: v });
+            continue;
+          }
           if (looksLikeCertificate(v)) {
             parsed.push({ name: f.name, certificate: v });
             continue;
@@ -19742,6 +19789,12 @@ async function handleFiles(fileList) {
   const issuers = parsed.filter((p) => p.issuerChain);
   if (issuers.length) {
     await handleIssuerChain(issuers[issuers.length - 1].issuerChain);
+    return;
+  }
+
+  const redacted = parsed.filter((p) => p.redacted);
+  if (redacted.length) {
+    await handleRedacted(redacted[redacted.length - 1].redacted);
     return;
   }
 
