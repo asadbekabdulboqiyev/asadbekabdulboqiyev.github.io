@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-Rk4qzK5VNkcnaa+ZIjlcBsVaQLXCFqZlmZhBRE+cig4='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-LnTsKfJqR9FLAgjRCWxzdzVND+qQ6MCDzxlcqgUAjSs='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
@@ -826,7 +826,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>cddf9169b62c7c66e9f9bc0dd8b18e7080e85771116ee1f9b43942fe83c4c892</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>4d0c8912034af33a05db5a4661f68603e62b0299bf502907b265ec016ab6f880</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>7febec8696164ee45ccd52fe00e23ab99883edd060e72e890590fd5d0f470329</code></span>
     </div>
   </footer>
 
@@ -13503,6 +13503,17 @@ export function extractFromSiftEvidencePdf(text) {
   return { certificate: ev.certificate, renderedSha256: String(ev.rendered_sha256 || '') };
 }
 
+// pdfPageBindingNote states what a browser check of a sealed PDF can and
+// cannot prove: the embedded certificate is verified, but binding the visible
+// page text to it needs the issuer's own re-render (Go: Sift certificate
+// cert.pdf). The sealed digest is shown so a reader can compare it with the
+// Go report.
+export function pdfPageBindingNote(renderedSha256) {
+  const sha = String(renderedSha256 || '').trim().toLowerCase();
+  const sealed = /^[0-9a-f]{64}$/.test(sha) ? `sealed rendering ${sha.slice(0, 16)}…` : 'no sealed rendering digest';
+  return `the embedded certificate is verified; the printed page text is not re-checked here (${sealed}) - run Sift certificate cert.pdf for that`;
+}
+
 function* pdfStreams(text) {
   const re = /stream\r?\n/g;
   let m;
@@ -17612,6 +17623,7 @@ export const STRINGS = {
     'meta.digest': 'Bundle digest',
     'meta.fingerprint': 'Key fingerprint',
     'meta.unpinned': 'Not in trust registry',
+    'meta.pdfPage': 'Printed page',
 
     'section.intake': 'Evidence intake',
     'section.pipeline': 'Proof pipeline',
@@ -17948,6 +17960,9 @@ const state = {
   qrRef: null,
   // The last detached statement scanned, for the same comparison.
   detRef: null,
+  // Set when the loaded certificate came out of a sealed PDF: the printed
+  // page text is bound by the issuer seal but not re-checked in this page.
+  pdfNote: '',
   issuer: null,
   issuerAt: '',
   qrParts: new Map(),
@@ -18827,6 +18842,9 @@ function renderCertFacts({ cert, pinned, trustLabel }) {
     const match = detDigest && certDigest ? detDigest === certDigest : null;
     const label = match === null ? t(state.lang, 'det.unknown') : match ? t(state.lang, 'det.match') : t(state.lang, 'det.mismatch');
     rows.push([t(state.lang, 'det.loaded'), label]);
+  }
+  if (state.pdfNote) {
+    rows.push([t(state.lang, 'meta.pdfPage'), state.pdfNote]);
   }
   if (state.qrRef) {
     const qr = state.qrRef;
@@ -19716,7 +19734,9 @@ async function handleFiles(fileList) {
 
   const certs = parsed.filter((p) => p.certificate);
   if (certs.length) {
-    await handleCertificate(certs[certs.length - 1].certificate);
+    const last = certs[certs.length - 1];
+    state.pdfNote = last.source === 'pdf-sift-evidence' ? pdfPageBindingNote(last.renderedSha256) : '';
+    await handleCertificate(last.certificate);
     return;
   }
   const issuers = parsed.filter((p) => p.issuerChain);
