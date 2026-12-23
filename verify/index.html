@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-oXJ1ivW+CnwhQNZaIgpCDPDYfQF4U9A6dCXpIr7kITo='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=' 'sha256-McFehiE/KLltH3Fj+nHlwpGGjsJEM+AYDnCVucgYsRY='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'self'; form-action 'none';">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <title>Sift Trust Portal — Cryptographic Verifier</title>
 <meta name="description" content="A zero-backend, offline verifier for Sift VPMP v1 certificates: canonical SHA-256 digest, Ed25519 signature, RFC 6962 Merkle proofs and trust pinning, entirely in your browser.">
@@ -826,7 +826,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     </div>
     <div class="colophon-hashes">
       <span><span data-i18n="footer.module">Verifier module SHA-256</span>: <code>cddf9169b62c7c66e9f9bc0dd8b18e7080e85771116ee1f9b43942fe83c4c892</code></span>
-      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>b7c933a37dc9628ada1097f20f36c2013df646b37135742180f3082dc02be559</code></span>
+      <span><span data-i18n="footer.page">Page interface SHA-256</span>: <code>1ce1319560ef879f6026a6abb42bea4107d27b764d6c653a75f9dd8ed8e047da</code></span>
     </div>
   </footer>
 
@@ -16365,9 +16365,13 @@ export async function verifyCertificate(cert) {
     // signed document_sha and the seal must still display the signed values.
     // The renderer is a byte-exact port of the Go one for the signed body.
     const storedHtml = String(cert.html || '');
-    // ss-cert/v6: the Swiss-Banking layout is not ported to JS yet, so there is
-    // no byte-exact re-render to compare against. The stored body stays bound:
-    // its SHA-256 must equal the signed document_sha (checked above).
+    // ss-cert/v6: no re-render comparison, by design rather than for lack of a
+    // port. The v6 layout is NOT frozen: certificates signed by earlier Sift
+    // versions carry earlier layouts (the checked-in v6 fixture is one), so a
+    // byte-exact comparison against today's renderer would mark valid
+    // certificates INVALID. Go's verifyV6 does not re-render either. The
+    // stored body stays bound: its SHA-256 must equal the signed
+    // document_sha (checked above), and the seal is checked separately below.
     if (cert.version !== V6 && storedHtml && storedHtml !== renderCertificateHTML(cert)) {
       if (documentSHA(renderCertificateHTML(cert)) !== cert.assessment?.document_sha) {
         fail('document-render', 'rendered document does not match the sealed certificate — the page was altered after signing');
